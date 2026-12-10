@@ -14,6 +14,9 @@
         <Project Path="tests/Queryable.EntityFrameworkCore.Tests/Queryable.EntityFrameworkCore.Tests.csproj" />
         <Project Path="tests/Queryable.Sample.Tests/Queryable.Sample.Tests.csproj" />
     </Folder>
+    <Folder Name="/benchmarks/">
+        <Project Path="benchmarks/Queryable.Benchmarks/Queryable.Benchmarks.csproj" />
+    </Folder>
     <Folder Name="/samples/">
         <Project Path="samples/Queryable.Sample.Api/Queryable.Sample.Api.csproj" />
     </Folder>
