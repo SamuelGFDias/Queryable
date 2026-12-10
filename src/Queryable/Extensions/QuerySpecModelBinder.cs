@@ -145,7 +145,7 @@ public partial class QuerySpecModelBinder<T> : IModelBinder
         if (value.Count <= 1)
             return value.ToString();
 
-        return key.EndsWith("__in", StringComparison.OrdinalIgnoreCase)
+        return key.EndsWith("__in", StringComparison.OrdinalIgnoreCase) || key.EndsWith("__nin", StringComparison.OrdinalIgnoreCase)
             ? string.Join(',', value.ToArray())
             : value[value.Count - 1] ?? string.Empty;
     }

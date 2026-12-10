@@ -8,7 +8,7 @@ namespace Queryable.Filtering;
 /// na string de entrada onde o parser detectou o problema, para mensagens de erro mais úteis ao
 /// chamador do que um <see cref="IndexOutOfRangeException"/> ou uma mensagem genérica.
 /// </summary>
-public sealed class FilterExpressionSyntaxException : ArgumentException
+public sealed class FilterExpressionSyntaxException : QueryableException
 {
     /// <summary>
     /// Posição aproximada (1-based) na string de entrada onde o erro foi detectado.
@@ -16,7 +16,7 @@ public sealed class FilterExpressionSyntaxException : ArgumentException
     public int Position { get; }
 
     public FilterExpressionSyntaxException(string message, int position)
-        : base($"{message} (posição {position}).")
+        : base(QueryableErrorCodes.FilterSyntax, $"{message} (posição {position}).")
     {
         Position = position;
     }

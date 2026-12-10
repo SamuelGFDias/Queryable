@@ -22,7 +22,10 @@ public enum FilterLimitKind
     MaxPageSize,
 
     /// <summary>Número de campos em <c>sort</c> acima de <see cref="FilterLimits.MaxSortFields"/>.</summary>
-    MaxSortFields
+    MaxSortFields,
+
+    /// <summary>Aninhamento de quantificadores <c>any</c>/<c>all</c> acima de <see cref="FilterLimits.MaxQuantifierDepth"/>.</summary>
+    MaxQuantifierDepth
 }
 
 /// <summary>
@@ -42,7 +45,7 @@ public enum FilterLimitKind
 /// <see cref="FilterLimitValidator.ValidatePageSize"/> e não diz respeito à árvore de filtro, mas
 /// ao volume da página pedida.
 /// </remarks>
-public sealed class FilterLimitExceededException : ArgumentException
+public sealed class FilterLimitExceededException : QueryableException
 {
     /// <summary>Qual dos tetos de <see cref="FilterLimits"/> foi violado.</summary>
     public FilterLimitKind Limit { get; }
@@ -54,7 +57,7 @@ public sealed class FilterLimitExceededException : ArgumentException
     public int Allowed { get; }
 
     public FilterLimitExceededException(FilterLimitKind limit, int found, int allowed, string message)
-        : base(message)
+        : base(QueryableErrorCodes.LimitExceeded, message)
     {
         Limit = limit;
         Found = found;

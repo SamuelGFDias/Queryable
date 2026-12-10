@@ -28,7 +28,7 @@ public class SortBuilder : ISortBuilder
     public IOrderedQueryable<T> ApplySort<T>(IQueryable<T> query, string? sortFields)
     {
         if (string.IsNullOrWhiteSpace(sortFields))
-            return query.OrderBy(x => 0);
+            return ApplyDefaultSort(query);
 
         string[] fields = sortFields.Split(',', StringSplitOptions.RemoveEmptyEntries);
         bool isFirst = true;
@@ -57,12 +57,12 @@ public class SortBuilder : ISortBuilder
             else
             {
                 if (!properties.TryGetValue(propertyName, out List<PropertyInfo>? path))
-                    throw new ArgumentException($"Campo de ordenação '{propertyName}' não encontrado.");
+                    throw QueryableErrors.Create(QueryableErrorCodes.FieldNotSortable, $"Campo de ordenação '{propertyName}' não encontrado.", propertyName);
 
                 // Mesma guarda de FilterBuilder.CompileCondition (issue #2): sem ela, OrderBy<T, List<X>>
                 // falha na reflexão/tradução com erro obscuro.
                 if (PathExtension.IsCollectionType(path[^1].PropertyType))
-                    throw new ArgumentException(PathExtension.CollectionNotScalarMessage(propertyName, "ordenação"));
+                    throw QueryableErrors.Create(QueryableErrorCodes.CollectionNotScalar, PathExtension.CollectionNotScalarMessage(propertyName, "ordenação"), propertyName);
 
                 Expression member = path.Aggregate<PropertyInfo, Expression>(
                     parameter,
@@ -93,6 +93,31 @@ public class SortBuilder : ISortBuilder
     /// por causa do sombreamento do namespace raiz <c>Queryable</c> — ver CLAUDE.md, seção
     /// "Colisão de namespace".
     /// </summary>
+    /// <summary>
+    /// Sem <c>sort</c> do cliente: aplica a ordenação padrão configurada (<c>DefaultSort(...)</c>)
+    /// ou, se não houver, o fallback <c>OrderBy(x =&gt; 0)</c>. O fallback existe para que
+    /// <c>Skip</c>/<c>Take</c> sempre recebam uma consulta ordenada — não o remova.
+    /// </summary>
+    private IOrderedQueryable<T> ApplyDefaultSort<T>(IQueryable<T> query)
+    {
+        IReadOnlyList<DefaultSortKey> keys = _pathProvider.GetDefaultSort<T>();
+        if (keys.Count == 0)
+            return query.OrderBy(x => 0);
+
+        IOrderedQueryable<T>? ordered = null;
+        for (int i = 0; i < keys.Count; i++)
+        {
+            DefaultSortKey key = keys[i];
+            string method = i == 0
+                ? (key.Descending ? "OrderByDescending" : "OrderBy")
+                : (key.Descending ? "ThenByDescending" : "ThenBy");
+
+            ordered = InvokeOrderMethod(i == 0 ? query : ordered!, key.KeySelector, key.KeySelector.ReturnType, method);
+        }
+
+        return ordered!;
+    }
+
     private static IOrderedQueryable<T> InvokeOrderMethod<T>(
         IQueryable<T> source,
         LambdaExpression lambda,

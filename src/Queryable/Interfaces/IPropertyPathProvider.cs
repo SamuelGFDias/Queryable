@@ -53,6 +53,37 @@ public interface IPropertyPathProvider
     IReadOnlyDictionary<string, LambdaExpression> GetSortExpressions<T>() =>
         EmptySortExpressions;
 
+    /// <summary>
+    /// Ordenação padrão de <c>T</c>, declarada com <c>DefaultSort(...)</c> na configuração fluente,
+    /// aplicada pelo <c>SortBuilder</c> quando o cliente não manda <c>sort</c>. Lista vazia: nenhuma
+    /// ordenação padrão (o <c>SortBuilder</c> cai no fallback <c>OrderBy(x =&gt; 0)</c>).
+    /// </summary>
+    /// <remarks>
+    /// Membro com implementação padrão (aditivo, para não quebrar implementações externas): devolve
+    /// lista vazia. <see cref="Queryable.Extensions.ReflectionPropertyPathProvider"/> sobrescreve.
+    /// </remarks>
+    IReadOnlyList<DefaultSortKey> GetDefaultSort<T>() => [];
+
+    /// <summary>
+    /// Igual a <see cref="GetPaths{T}(QueryableUsage)"/> para um tipo conhecido só em runtime — usado
+    /// para resolver os campos de dentro de um quantificador <c>any</c>/<c>all</c> contra o tipo do item
+    /// da coleção.
+    /// </summary>
+    /// <remarks>
+    /// Implementação padrão (aditiva): invoca <see cref="GetPaths{T}(QueryableUsage)"/> por reflexão.
+    /// <see cref="Queryable.Extensions.ReflectionPropertyPathProvider"/> sobrescreve, compartilhando o cache.
+    /// </remarks>
+    IReadOnlyDictionary<string, List<PropertyInfo>> GetPathsForType(Type type, QueryableUsage usage)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+
+        MethodInfo generic = typeof(IPropertyPathProvider)
+            .GetMethods()
+            .First(m => m.Name == nameof(GetPaths) && m.GetParameters().Length == 1);
+
+        return (IReadOnlyDictionary<string, List<PropertyInfo>>)generic.MakeGenericMethod(type).Invoke(this, [usage])!;
+    }
+
     private static readonly IReadOnlyDictionary<string, LambdaExpression> EmptySortExpressions =
         new Dictionary<string, LambdaExpression>(StringComparer.OrdinalIgnoreCase);
 }

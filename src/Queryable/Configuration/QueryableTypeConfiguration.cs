@@ -18,8 +18,10 @@ internal sealed class QueryableTypeConfiguration
         IReadOnlyDictionary<string, (List<PropertyInfo> Caminho, QueryableUsage Uso)> mappedAliases,
         IReadOnlyList<List<PropertyInfo>> ignoredPaths,
         bool onlyMapped,
-        IReadOnlyDictionary<string, LambdaExpression> sortExpressions)
+        IReadOnlyDictionary<string, LambdaExpression> sortExpressions,
+        IReadOnlyList<DefaultSortKey>? defaultSort = null)
     {
+        DefaultSort = defaultSort ?? [];
         EntityType = entityType;
         MappedAliases = mappedAliases;
         IgnoredPaths = ignoredPaths;
@@ -57,4 +59,6 @@ internal sealed class QueryableTypeConfiguration
     /// <c>OrderBy</c>/<c>ThenBy</c>.
     /// </summary>
     public IReadOnlyDictionary<string, LambdaExpression> SortExpressions { get; }
+
+    public IReadOnlyList<DefaultSortKey> DefaultSort { get; }
 }

@@ -78,6 +78,13 @@ public sealed class FilterLimits
     public int MaxSortFields { get; set; } = 10;
 
     /// <summary>
+    /// Quantos quantificadores <c>any</c>/<c>all</c> podem estar aninhados entre si
+    /// (<c>categorias any (produtos any (...))</c> tem 2). Default: 2. Cada nível vira um
+    /// <c>EXISTS</c> correlacionado no SQL; níveis demais tendem a planos caros.
+    /// </summary>
+    public int MaxQuantifierDepth { get; set; } = 2;
+
+    /// <summary>
     /// Instância padrão compartilhada (todos os valores nos defaults acima), usada como
     /// <b>fallback</b> por código estático que não tem acesso ao container de DI —
     /// <see cref="FilterExpressionParser.Parse(string,FilterLimits?)"/> e

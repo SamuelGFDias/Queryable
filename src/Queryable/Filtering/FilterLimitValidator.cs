@@ -39,14 +39,14 @@ public static class FilterLimitValidator
 
         limits ??= FilterLimits.Default;
 
-        var pending = new Stack<(FilterNode Node, int Depth)>();
-        pending.Push((root, 1));
+        var pending = new Stack<(FilterNode Node, int Depth, int QuantifierDepth)>();
+        pending.Push((root, 1, 0));
 
         int nodeCount = 0;
 
         while (pending.Count > 0)
         {
-            (FilterNode node, int depth) = pending.Pop();
+            (FilterNode node, int depth, int quantifierDepth) = pending.Pop();
 
             nodeCount++;
             if (nodeCount > limits.MaxNodes)
@@ -73,11 +73,24 @@ public static class FilterLimitValidator
 
                 case FilterGroup group:
                     foreach (FilterNode child in group.Children)
-                        pending.Push((child, depth + 1));
+                        pending.Push((child, depth + 1, quantifierDepth));
                     break;
 
                 case FilterNot not:
-                    pending.Push((not.Inner, depth + 1));
+                    pending.Push((not.Inner, depth + 1, quantifierDepth));
+                    break;
+
+                case FilterQuantifier quantifier:
+                    if (quantifierDepth + 1 > limits.MaxQuantifierDepth)
+                        throw new FilterLimitExceededException(
+                            FilterLimitKind.MaxQuantifierDepth,
+                            quantifierDepth + 1,
+                            limits.MaxQuantifierDepth,
+                            $"Filtro excede o aninhamento máximo de quantificadores any/all: encontrado " +
+                            $"{quantifierDepth + 1}, permitido {limits.MaxQuantifierDepth}.");
+
+                    if (quantifier.Inner is not null)
+                        pending.Push((quantifier.Inner, depth + 1, quantifierDepth + 1));
                     break;
 
                 default:
@@ -135,7 +148,7 @@ public static class FilterLimitValidator
     /// </summary>
     private static void ValidateInItems(FilterCondition condition, FilterLimits limits)
     {
-        if (condition.Operator != "in")
+        if (!FilterOperators.IsList(condition.Operator))
             return;
 
         int itemCount = string.IsNullOrEmpty(condition.Value)
@@ -147,7 +160,7 @@ public static class FilterLimitValidator
                 FilterLimitKind.MaxInItems,
                 itemCount,
                 limits.MaxInItems,
-                $"Lista do operador 'in' no campo '{condition.Field}' excede a quantidade " +
+                $"Lista do operador '{condition.Operator}' no campo '{condition.Field}' excede a quantidade " +
                 $"máxima de itens permitida: encontrado {itemCount}, permitido {limits.MaxInItems}.");
     }
 }

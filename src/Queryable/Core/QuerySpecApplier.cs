@@ -36,8 +36,9 @@ public class QuerySpecApplier(IFilterBuilder filterBuilder, ISortBuilder sortBui
     {
         long skip = (long)(page - 1) * pageSize;
         if (skip > int.MaxValue)
-            throw new ArgumentException(
-                $"Página {page} fora do intervalo suportado para o tamanho de página {pageSize}.", nameof(page));
+            throw QueryableErrors.Create(
+                QueryableErrorCodes.PageOutOfRange,
+                $"Página {page} fora do intervalo suportado para o tamanho de página {pageSize}.");
 
         return (int)skip;
     }

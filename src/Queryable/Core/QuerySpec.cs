@@ -1,4 +1,8 @@
-﻿using Queryable.Filtering;
+﻿using System.Reflection;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Queryable.Extensions;
+using Queryable.Filtering;
 
 namespace Queryable.Core;
 
@@ -57,4 +61,37 @@ public class QuerySpec<T>
     }
 
     public bool SkipTotalCount { get; set; }
+
+    /// <summary>
+    /// Binding para <b>Minimal API</b>: com este método, um parâmetro <c>QuerySpec&lt;T&gt;</c> num
+    /// endpoint (<c>app.MapGet("/produtos", (QuerySpec&lt;Produto&gt; spec) =&gt; ...)</c>) é montado da
+    /// query string automaticamente, com a mesma regra do model binder do MVC
+    /// (<see cref="QuerySpecModelBinder{T}.BuildSpec"/>) e os <see cref="FilterLimits"/> registrados
+    /// no DI (ou <see cref="FilterLimits.Default"/>).
+    /// </summary>
+    /// <remarks>
+    /// Erro de sintaxe em <c>filter=</c> ou limite excedido devolve <c>null</c>, e o Minimal API
+    /// responde <c>400</c> por parâmetro obrigatório ausente; a mensagem do erro fica em
+    /// <c>HttpContext.Items["Queryable.BindError"]</c>. Declare o parâmetro como
+    /// <c>QuerySpec&lt;T&gt;?</c> se preferir tratar o <c>null</c> você mesmo.
+    /// </remarks>
+    public static ValueTask<QuerySpec<T>?> BindAsync(HttpContext context, ParameterInfo parameter)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        FilterLimits limits = context.RequestServices?.GetService<FilterLimits>() ?? FilterLimits.Default;
+
+        try
+        {
+            return ValueTask.FromResult<QuerySpec<T>?>(QuerySpecModelBinder<T>.BuildSpec(context.Request.Query, limits));
+        }
+        catch (Exception ex) when (ex is FilterExpressionSyntaxException or FilterLimitExceededException)
+        {
+            context.Items[BindErrorKey] = ex.Message;
+            return ValueTask.FromResult<QuerySpec<T>?>(null);
+        }
+    }
+
+    /// <summary>Chave de <c>HttpContext.Items</c> com a mensagem do erro de binding (ver <see cref="BindAsync"/>).</summary>
+    public const string BindErrorKey = "Queryable.BindError";
 }

@@ -167,7 +167,60 @@ public static class FilterExpressionParser
                 return inner;
             }
 
+            if (IsQuantifierAhead(out FilterQuantifierKind kind))
+                return ParseQuantifier(kind);
+
             return ParseComparison();
+        }
+
+        /// <summary>
+        /// <c>campo any</c> / <c>campo all</c>: <c>any</c>/<c>all</c> só são reconhecidos <b>pelo
+        /// contexto</b> — uma palavra seguida de outra palavra igual a <c>any</c>/<c>all</c>. Não são
+        /// palavras reservadas como <c>and</c>/<c>or</c>/<c>not</c>, então valores e campos chamados
+        /// "any"/"all" continuam funcionando sem aspas (compatível com a gramática anterior, em que
+        /// duas palavras seguidas nunca eram uma expressão válida).
+        /// </summary>
+        private bool IsQuantifierAhead(out FilterQuantifierKind kind)
+        {
+            kind = default;
+            if (Current.Type != FilterTokenType.Word || _index + 1 >= tokens.Count)
+                return false;
+
+            FilterToken next = tokens[_index + 1];
+            if (next.Type != FilterTokenType.Word)
+                return false;
+
+            if (next.Text.Equals("any", StringComparison.OrdinalIgnoreCase))
+                kind = FilterQuantifierKind.Any;
+            else if (next.Text.Equals("all", StringComparison.OrdinalIgnoreCase))
+                kind = FilterQuantifierKind.All;
+            else
+                return false;
+
+            return true;
+        }
+
+        private FilterQuantifier ParseQuantifier(FilterQuantifierKind kind)
+        {
+            string collection = Current.Text;
+            Advance(); // campo
+            FilterToken keyword = Current;
+            Advance(); // any/all
+
+            FilterNode? inner = null;
+            if (Current.Type == FilterTokenType.LParen)
+            {
+                Advance();
+                inner = ParseExpression();
+                Expect(FilterTokenType.RParen, $"')' fechando a condição de '{keyword.Text}'");
+            }
+            else if (kind == FilterQuantifierKind.All)
+            {
+                throw new FilterExpressionSyntaxException(
+                    "'all' exige uma condição entre parênteses, ex.: pedidos all (entregue=true)", keyword.Position);
+            }
+
+            return new FilterQuantifier(collection, kind, inner);
         }
 
         private FilterNode ParseComparison()
@@ -183,7 +236,7 @@ public static class FilterExpressionParser
 
             Expect(FilterTokenType.Equals, "'=' separando campo e valor");
 
-            string value = op.Equals("in", StringComparison.OrdinalIgnoreCase)
+            string value = FilterOperators.IsList(op)
                 ? ParseInList()
                 : ParseScalarValue();
 

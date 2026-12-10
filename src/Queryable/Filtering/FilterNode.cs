@@ -89,3 +89,32 @@ public sealed record FilterGroup(FilterLogic Logic, IReadOnlyList<FilterNode> Ch
 /// Negação lógica do nó interno.
 /// </summary>
 public sealed record FilterNot(FilterNode Inner) : FilterNode;
+
+/// <summary>Quantificador de <see cref="FilterQuantifier"/>.</summary>
+public enum FilterQuantifierKind
+{
+    /// <summary>Pelo menos um item satisfaz <see cref="FilterQuantifier.Inner"/> (ou, sem <c>Inner</c>, a coleção não é vazia).</summary>
+    Any,
+
+    /// <summary>Todos os itens satisfazem <see cref="FilterQuantifier.Inner"/>. Verdadeiro para coleção vazia.</summary>
+    All
+}
+
+/// <summary>
+/// Quantificador sobre uma propriedade de coleção (issue #4): <c>produtos any (ativo=true)</c>,
+/// <c>pedidos all (entregue=true)</c>. <see cref="Collection"/> é o alias da coleção no mapa do
+/// tipo da consulta; os campos de <see cref="Inner"/> são resolvidos no mapa do <b>tipo do item</b>
+/// (relativos ao item, sem prefixo), respeitando a configuração fluente desse tipo.
+/// </summary>
+/// <remarks>
+/// <para><c>Inner</c> nulo só vale para <see cref="FilterQuantifierKind.Any"/> ("coleção não vazia");
+/// <see cref="FilterQuantifierKind.All"/> sem <c>Inner</c> é rejeitado.</para>
+/// <para><b>Armadilha:</b> <c>All</c> sobre coleção vazia é verdadeiro (como <c>Enumerable.All</c> e
+/// <c>NOT EXISTS</c> no SQL). Para "tem itens e todos satisfazem", combine:
+/// <c>pedidos any and pedidos all (entregue=true)</c>.</para>
+/// <para>Compila para <c>Enumerable.Any</c>/<c>All</c>, que o EF Core traduz para
+/// <c>EXISTS</c>/<c>NOT EXISTS</c> correlacionado. O aninhamento de quantificadores é limitado por
+/// <see cref="FilterLimits.MaxQuantifierDepth"/>.</para>
+/// </remarks>
+public sealed record FilterQuantifier(string Collection, FilterQuantifierKind Kind, FilterNode? Inner) : FilterNode;
+

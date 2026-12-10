@@ -102,7 +102,7 @@ namespace Queryable.Builders
         /// de tradução para os três formatos de entrada (dicionário legado, e futuramente
         /// mini-linguagem e JSON): todos produzem uma árvore que passa por aqui.
         /// </summary>
-        private static Expression Compile(
+        private Expression Compile(
             FilterNode node,
             ParameterExpression parameter,
             IReadOnlyDictionary<string, List<PropertyInfo>> properties)
@@ -114,6 +114,9 @@ namespace Queryable.Builders
 
                 case FilterNot not:
                     return Expression.Not(Compile(not.Inner, parameter, properties));
+
+                case FilterQuantifier quantifier:
+                    return CompileQuantifier(quantifier, parameter, properties);
 
                 case FilterGroup { Logic: FilterLogic.And } group:
                     // Grupo AND vazio ⇒ predicado sempre verdadeiro (mesmo comportamento do
@@ -139,20 +142,83 @@ namespace Queryable.Builders
             }
         }
 
+        /// <summary>
+        /// <c>colecao any (inner)</c> / <c>colecao all (inner)</c> → <c>Enumerable.Any/All(x.Colecao, item =&gt; inner)</c>.
+        /// Os campos de <c>inner</c> são resolvidos no mapa do <b>tipo do item</b> (com a configuração
+        /// fluente desse tipo), com um <see cref="ParameterExpression"/> novo — por isso aninhar
+        /// quantificadores é só recursão.
+        /// </summary>
+        private Expression CompileQuantifier(
+            FilterQuantifier quantifier,
+            ParameterExpression parameter,
+            IReadOnlyDictionary<string, List<PropertyInfo>> properties)
+        {
+            string field = quantifier.Collection;
+            if (!properties.TryGetValue(field, out List<PropertyInfo>? path))
+                throw QueryableErrors.Create(QueryableErrorCodes.FieldNotFilterable, $"Campo '{field}' não é pesquisável.", field);
+
+            Type collectionType = path[^1].PropertyType;
+            Type? itemType = PathExtension.IsCollectionType(collectionType) ? ItemTypeOf(collectionType) : null;
+            if (itemType is null)
+                throw QueryableErrors.Create(
+                    QueryableErrorCodes.InvalidValue,
+                    $"Campo '{field}' não é uma coleção; 'any'/'all' só se aplicam a coleções.", field);
+
+            if (quantifier.Kind == FilterQuantifierKind.All && quantifier.Inner is null)
+                throw QueryableErrors.Create(
+                    QueryableErrorCodes.InvalidValue, $"'all' sobre '{field}' exige uma condição.", field);
+
+            Expression collection = path.Aggregate<PropertyInfo, Expression>(parameter, Expression.Property);
+            ParameterExpression item = Expression.Parameter(itemType, "item");
+
+            MethodInfo method = (quantifier.Kind == FilterQuantifierKind.Any ? EnumerableAnyWithPredicate : EnumerableAll)
+                .MakeGenericMethod(itemType);
+
+            if (quantifier.Inner is null)
+                return Expression.Call(EnumerableAny.MakeGenericMethod(itemType), collection);
+
+            IReadOnlyDictionary<string, List<PropertyInfo>> itemProperties =
+                _pathProvider.GetPathsForType(itemType, QueryableUsage.Filter);
+            Expression body = Compile(quantifier.Inner, item, itemProperties);
+
+            return Expression.Call(method, collection, Expression.Lambda(body, item));
+        }
+
+        private static Type? ItemTypeOf(Type collectionType)
+        {
+            if (collectionType.IsArray)
+                return collectionType.GetElementType();
+
+            Type? enumerable = collectionType.IsGenericType && collectionType.GetGenericTypeDefinition() == typeof(IEnumerable<>)
+                ? collectionType
+                : collectionType.GetInterfaces().FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>));
+
+            return enumerable?.GetGenericArguments()[0];
+        }
+
+        private static readonly MethodInfo EnumerableAny =
+            typeof(Enumerable).GetMethods().First(m => m.Name == nameof(Enumerable.Any) && m.GetParameters().Length == 1);
+
+        private static readonly MethodInfo EnumerableAnyWithPredicate =
+            typeof(Enumerable).GetMethods().First(m => m.Name == nameof(Enumerable.Any) && m.GetParameters().Length == 2);
+
+        private static readonly MethodInfo EnumerableAll =
+            typeof(Enumerable).GetMethods().First(m => m.Name == nameof(Enumerable.All) && m.GetParameters().Length == 2);
+
         private static Expression CompileCondition(
             FilterCondition condition,
             ParameterExpression parameter,
             IReadOnlyDictionary<string, List<PropertyInfo>> properties)
         {
             if (!properties.TryGetValue(condition.Field, out List<PropertyInfo>? path))
-                throw new ArgumentException($"Campo '{condition.Field}' não é pesquisável.");
+                throw QueryableErrors.Create(QueryableErrorCodes.FieldNotFilterable, $"Campo '{condition.Field}' não é pesquisável.", condition.Field);
 
             // Coleções ficam no mapa (PathExtension não desce nelas, mas registra a propriedade),
             // então um alias como "produtos" resolve — e sem esta guarda o valor seria convertido
             // para List<T> por Convert.ChangeType, estourando InvalidCastException (500) em vez
             // de um erro de entrada claro (issue #2).
             if (PathExtension.IsCollectionType(path[^1].PropertyType))
-                throw new ArgumentException(PathExtension.CollectionNotScalarMessage(condition.Field, "filtro escalar"));
+                throw QueryableErrors.Create(QueryableErrorCodes.CollectionNotScalar, PathExtension.CollectionNotScalarMessage(condition.Field, "filtro escalar"), condition.Field);
 
             // Constrói MemberExpression encadeado conforme path
             Expression member = path.Aggregate<PropertyInfo, Expression>(
@@ -173,9 +239,24 @@ namespace Queryable.Builders
                 "lt"  => Expression.LessThan(member, ConvertValue(value, targetProp, field)),
                 "gte" => Expression.GreaterThanOrEqual(member, ConvertValue(value, targetProp, field)),
                 "lte" => Expression.LessThanOrEqual(member, ConvertValue(value, targetProp, field)),
-                "contains" when targetProp.PropertyType == typeof(string)
+                "contains" when IsString(targetProp)
                     => Expression.Call(member, StringContains, ConvertValue(value, targetProp, field)),
-                "in" => BuildInExpression(member, value, targetProp, field),
+                "startswith" when IsString(targetProp)
+                    => Expression.Call(member, StringStartsWith, ConvertValue(value, targetProp, field)),
+                "endswith" when IsString(targetProp)
+                    => Expression.Call(member, StringEndsWith, ConvertValue(value, targetProp, field)),
+                "icontains" when IsString(targetProp)
+                    => CaseInsensitive(member, StringContains, value),
+                "istartswith" when IsString(targetProp)
+                    => CaseInsensitive(member, StringStartsWith, value),
+                "iendswith" when IsString(targetProp)
+                    => CaseInsensitive(member, StringEndsWith, value),
+                "in"  => BuildInExpression(member, value, targetProp, field, condition.Operator),
+                "nin" => Expression.Not(BuildInExpression(member, value, targetProp, field, condition.Operator)),
+                "isnull" when CanBeNull(targetProp.PropertyType)
+                    => ParseBool(value, field)
+                        ? Expression.Equal(member, Expression.Constant(null, targetProp.PropertyType))
+                        : Expression.NotEqual(member, Expression.Constant(null, targetProp.PropertyType)),
                 _    => throw new NotSupportedException($"Operador '{condition.Operator}' não suportado para {targetProp.Name}")
             };
         }
@@ -226,8 +307,9 @@ namespace Queryable.Builders
             }
             catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
             {
-                throw new ArgumentException(
-                    $"Valor '{value}' inválido para o campo '{field}' (tipo esperado: {baseType.Name}).", ex);
+                throw QueryableErrors.Create(
+                    QueryableErrorCodes.InvalidValue,
+                    $"Valor '{value}' inválido para o campo '{field}' (tipo esperado: {baseType.Name}).", field, ex);
             }
         }
 
@@ -247,7 +329,7 @@ namespace Queryable.Builders
             }
             catch (ArgumentException ex)
             {
-                throw new ArgumentException($"Valor '{value}' não é válido para o enum '{enumType.Name}'.", ex);
+                throw QueryableErrors.Create(QueryableErrorCodes.InvalidValue, $"Valor '{value}' não é válido para o enum '{enumType.Name}'.", innerException: ex);
             }
 
             if (enumType.IsDefined(typeof(FlagsAttribute), inherit: false))
@@ -258,11 +340,11 @@ namespace Queryable.Builders
                     mask |= ToUInt64(member);
 
                 if ((bits & ~mask) != 0)
-                    throw new ArgumentException($"Valor '{value}' não é válido para o enum '{enumType.Name}'.");
+                    throw QueryableErrors.Create(QueryableErrorCodes.InvalidValue, $"Valor '{value}' não é válido para o enum '{enumType.Name}'.");
             }
             else if (!Enum.IsDefined(enumType, parsed))
             {
-                throw new ArgumentException($"Valor '{value}' não é válido para o enum '{enumType.Name}'.");
+                throw QueryableErrors.Create(QueryableErrorCodes.InvalidValue, $"Valor '{value}' não é válido para o enum '{enumType.Name}'.");
             }
 
             return parsed;
@@ -282,7 +364,7 @@ namespace Queryable.Builders
             object? converted = ConvertScalar(value, targetType, field);
 
             if (converted is null && targetType.IsValueType && Nullable.GetUnderlyingType(targetType) is null)
-                throw new ArgumentException($"O campo '{field}' não aceita null.");
+                throw QueryableErrors.Create(QueryableErrorCodes.InvalidValue, $"O campo '{field}' não aceita null.", field);
 
             return Parameterize(converted, targetType);
         }
@@ -303,7 +385,31 @@ namespace Queryable.Builders
             return Expression.Property(Expression.Constant(holder, holderType), nameof(ValueHolder<object>.Value));
         }
 
-        private static Expression BuildInExpression(Expression member, string csv, PropertyInfo property, string field)
+        private static bool IsString(PropertyInfo property) => property.PropertyType == typeof(string);
+
+        private static bool CanBeNull(Type type) => !type.IsValueType || Nullable.GetUnderlyingType(type) is not null;
+
+        private static bool ParseBool(string value, string field) =>
+            bool.TryParse(value, out bool result)
+                ? result
+                : throw QueryableErrors.Create(
+                    QueryableErrorCodes.InvalidValue,
+                    $"Valor '{value}' inválido para o operador 'isnull' do campo '{field}' (use true ou false).", field);
+
+        /// <summary>
+        /// Variante sem diferenciar maiúsculas/minúsculas: <c>member.ToLower().Op(valor.ToLowerInvariant())</c>.
+        /// O EF Core traduz <c>ToLower()</c> para <c>LOWER(...)</c> em todos os providers relacionais,
+        /// então o resultado não depende do collation do banco (no PostgreSQL, <c>contains</c> diferencia;
+        /// no SQL Server, em geral não). Custo: <c>LOWER</c> na coluna impede uso de índice — o mesmo que
+        /// <c>contains</c> já impõe com <c>LIKE '%x%'</c>.
+        /// </summary>
+        private static Expression CaseInsensitive(Expression member, MethodInfo method, string value)
+        {
+            Expression lowerMember = Expression.Call(member, StringToLower);
+            return Expression.Call(lowerMember, method, Parameterize(value.ToLowerInvariant(), typeof(string)));
+        }
+
+        private static Expression BuildInExpression(Expression member, string csv, PropertyInfo property, string field, string op)
         {
             Type itemType = property.PropertyType;
             object?[] convertedValues = csv.Split(',')
@@ -313,7 +419,7 @@ namespace Queryable.Builders
                                            .ToArray();
 
             if (convertedValues.Length == 0)
-                throw new ArgumentException($"Nenhum valor válido informado para o operador 'in' da propriedade '{property.Name}'.");
+                throw QueryableErrors.Create(QueryableErrorCodes.InvalidValue, $"Nenhum valor válido informado para o operador '{op}' do campo '{field}'.", field);
 
             var typedArray = Array.CreateInstance(itemType, convertedValues.Length);
             for (int i = 0; i < convertedValues.Length; i++)
@@ -330,6 +436,15 @@ namespace Queryable.Builders
 
         private static readonly MethodInfo StringContains =
             typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!;
+
+        private static readonly MethodInfo StringStartsWith =
+            typeof(string).GetMethod(nameof(string.StartsWith), [typeof(string)])!;
+
+        private static readonly MethodInfo StringEndsWith =
+            typeof(string).GetMethod(nameof(string.EndsWith), [typeof(string)])!;
+
+        private static readonly MethodInfo StringToLower =
+            typeof(string).GetMethod(nameof(string.ToLower), Type.EmptyTypes)!;
 
         private static readonly MethodInfo EnumerableContains =
             typeof(Enumerable).GetMethods(BindingFlags.Static | BindingFlags.Public)
