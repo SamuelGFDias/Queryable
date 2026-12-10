@@ -63,6 +63,8 @@ Outros comportamentos que dependem de ler mais de um arquivo:
 - **Conversão de valores é única e compartilhada entre operadores.** `ConvertScalar` (privado, em `FilterBuilder.cs`) trata `Guid`, enums, `DateOnly`/`TimeOnly`, `Nullable<>` e o literal `"null"`, e é chamado tanto por `ConvertValue` (operadores escalares) quanto por `BuildInExpression` (`in`). Essa unificação existe justamente para as duas rotinas não voltarem a divergir — ao mexer em conversão de valor, mexa em `ConvertScalar`, nunca duplique lógica em um dos dois chamadores.
 - O binder aceita tanto `?nome=ana` quanto a forma `?Filters[nome]=ana` que o Swagger UI gera (regex `SwaggerFilterRegex`), e normaliza as chaves para minúsculas.
 - `contains` só é aceito em `string`; qualquer outro tipo cai no `_ => throw NotSupportedException`.
+- **Valores de filtro são parametrizados** (`FilterBuilder.Parameterize`, desde a 10.13.0): em vez de `Expression.Constant(valor)`, o valor fica num `ValueHolder<T>` e a expressão lê `holder.Value` — o mesmo formato de variável capturada em closure, que o EF Core extrai como `@p`. Com `Expression.Constant` direto o EF escreve literal no SQL e cada valor gera uma consulta nova. Não volte para `Expression.Constant` em valor vindo do cliente; `Fase1EfTests` prova o formato via `ToQueryString()`.
+- `ConvertScalar` embrulha `FormatException`/`InvalidCastException`/`OverflowException` em `ArgumentException` (com campo e tipo): todo erro de entrada de filtro é `ArgumentException`, para um único `catch` na borda HTTP.
 
 ### Configuração fluent
 
