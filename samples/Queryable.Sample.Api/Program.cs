@@ -67,6 +67,10 @@ app.MapControllers();
 app.MapGet("/min/produtos", (QuerySpec<Produto> spec, LojaDbContext db, IPagedQueryService paged, CancellationToken ct) =>
     paged.ApplyFilterPaginatedAsync<Produto, ProdutoDto>(db.Produtos, spec, ct: ct));
 
+// Paginação por cursor: ?after=<nextCursor da página anterior>. Sem sort, usa o DefaultSort (criadoEm desc, id).
+app.MapGet("/min/produtos/cursor", (QuerySpec<Produto> spec, LojaDbContext db, IPagedQueryService paged, CancellationToken ct) =>
+    paged.ApplyFilterKeysetAsync<Produto, ProdutoDto>(db.Produtos, spec, ct: ct));
+
 app.Run();
 
 /// <summary>Exposto para <c>WebApplicationFactory&lt;Program&gt;</c> nos testes de integração.</summary>

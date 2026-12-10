@@ -82,4 +82,29 @@ public class HttpEndToEndTests(WebApplicationFactory<Program> factory) : IClassF
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
+
+    [Fact]
+    public async Task Cursor_PercorreTodasAsPaginasNaOrdemPadrao()
+    {
+        var nomes = new List<string>();
+        string? after = null;
+        do
+        {
+            string url = "/min/produtos/cursor?pageSize=3" + (after is null ? "" : "&after=" + Uri.EscapeDataString(after));
+            JsonElement page = await GetJson(url);
+            nomes.AddRange(Nomes(page));
+            after = page.GetProperty("nextCursor").GetString();
+        } while (after is not null);
+
+        Assert.Equal(["Notebook", "Monitor", "Teclado", "Mouse"], nomes);
+    }
+
+    [Fact]
+    public async Task Cursor_Invalido_400ComCodigo()
+    {
+        HttpResponseMessage response = await _client.GetAsync("/min/produtos/cursor?after=lixo", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal("invalid_value", body.GetProperty("errorCode").GetString());
+    }
 }
