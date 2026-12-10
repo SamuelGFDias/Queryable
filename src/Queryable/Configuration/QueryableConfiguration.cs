@@ -33,7 +33,7 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
     private readonly List<List<PropertyInfo>> _caminhosIgnorados = [];
     private readonly Dictionary<string, LambdaExpression> _expressoesOrdenacao = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<QueryableSortExpressionBuilder<TEntity>> _buildersOrdenacao = [];
-    private readonly List<DefaultSortKey> _ordenacaoPadrao = [];
+    private readonly List<SortKey> _ordenacaoPadrao = [];
     private bool _somenteMapeados;
 
     /// <summary>
@@ -133,7 +133,7 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
     {
         ArgumentNullException.ThrowIfNull(keySelector);
 
-        _ordenacaoPadrao.Add(new DefaultSortKey(keySelector, descending));
+        _ordenacaoPadrao.Add(new SortKey(keySelector, descending));
     }
 
     internal void RegistrarAlias(string alias, List<PropertyInfo> caminho) =>

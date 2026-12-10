@@ -62,7 +62,7 @@ public interface IPropertyPathProvider
     /// Membro com implementação padrão (aditivo, para não quebrar implementações externas): devolve
     /// lista vazia. <see cref="Queryable.Extensions.ReflectionPropertyPathProvider"/> sobrescreve.
     /// </remarks>
-    IReadOnlyList<DefaultSortKey> GetDefaultSort<T>() => [];
+    IReadOnlyList<SortKey> GetDefaultSort<T>() => [];
 
     /// <summary>
     /// Igual a <see cref="GetPaths{T}(QueryableUsage)"/> para um tipo conhecido só em runtime — usado

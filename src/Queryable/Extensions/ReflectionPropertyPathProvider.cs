@@ -78,7 +78,7 @@ public sealed class ReflectionPropertyPathProvider : IPropertyPathProvider
     private static readonly MethodInfo BuildFinalMapMethod =
         typeof(ReflectionPropertyPathProvider).GetMethod(nameof(BuildFinalMap), BindingFlags.NonPublic | BindingFlags.Instance)!;
 
-    public IReadOnlyList<DefaultSortKey> GetDefaultSort<T>() =>
+    public IReadOnlyList<SortKey> GetDefaultSort<T>() =>
         _registry?.GetConfiguration(typeof(T))?.DefaultSort ?? [];
 
     public IReadOnlyDictionary<string, LambdaExpression> GetSortExpressions<T>() =>

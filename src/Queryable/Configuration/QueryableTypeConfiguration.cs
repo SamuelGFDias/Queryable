@@ -19,7 +19,7 @@ internal sealed class QueryableTypeConfiguration
         IReadOnlyList<List<PropertyInfo>> ignoredPaths,
         bool onlyMapped,
         IReadOnlyDictionary<string, LambdaExpression> sortExpressions,
-        IReadOnlyList<DefaultSortKey>? defaultSort = null)
+        IReadOnlyList<SortKey>? defaultSort = null)
     {
         DefaultSort = defaultSort ?? [];
         EntityType = entityType;
@@ -60,5 +60,5 @@ internal sealed class QueryableTypeConfiguration
     /// </summary>
     public IReadOnlyDictionary<string, LambdaExpression> SortExpressions { get; }
 
-    public IReadOnlyList<DefaultSortKey> DefaultSort { get; }
+    public IReadOnlyList<SortKey> DefaultSort { get; }
 }
