@@ -27,7 +27,8 @@ jobs:
           global-json-file: global.json
 
       - name: Restore
-        run: dotnet restore
+        # Configuration=Release: a validação de pacote (só em Release) baixa o pacote de baseline no restore.
+        run: dotnet restore -p:Configuration=Release
 
       - name: Build
         run: dotnet build --configuration Release --no-restore
