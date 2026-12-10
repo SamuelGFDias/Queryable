@@ -252,8 +252,8 @@ namespace Queryable.Builders
             {
                 Type underlyingType = Enum.GetUnderlyingType(enumValue.GetType());
                 return underlyingType == typeof(ulong)
-                    ? Convert.ToUInt64(enumValue)
-                    : unchecked((ulong)Convert.ToInt64(enumValue));
+                    ? Convert.ToUInt64(enumValue, CultureInfo.InvariantCulture)
+                    : unchecked((ulong)Convert.ToInt64(enumValue, CultureInfo.InvariantCulture));
             }
         }
 

@@ -91,7 +91,7 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
     /// </summary>
     /// <remarks>
     /// Não há alias padrão para uma expressão arbitrária — <see cref="QueryableSortExpressionBuilder{TEntity}.As"/>
-    /// é obrigatório. <see cref="Build"/> lança <see cref="InvalidOperationException"/> se este
+    /// é obrigatório. O registro da configuração lança <see cref="InvalidOperationException"/> se este
     /// builder ficar sem <c>As(...)</c>.
     /// </remarks>
     protected QueryableSortExpressionBuilder<TEntity> ForSort<TKey>(Expression<Func<TEntity, TKey>> keySelector)

@@ -5,7 +5,7 @@ using Queryable.Configuration;
 namespace Queryable.Interfaces;
 
 /// <summary>
-/// Resolve, para um tipo <typeparamref name="T"/>, o mapa de alias para a cadeia de
+/// Resolve, para um tipo <c>T</c>, o mapa de alias para a cadeia de
 /// <see cref="PropertyInfo"/> correspondente, usado por <c>FilterBuilder</c> e
 /// <c>SortBuilder</c> para encadear <c>Expression.Property</c> a partir de um nome de campo
 /// vindo da query string.

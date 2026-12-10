@@ -13,7 +13,7 @@ namespace Queryable.Configuration;
 /// <c>ForSort</c> aceita qualquer <c>Expression&lt;Func&lt;TEntity, TKey&gt;&gt;</c>, inclusive uma
 /// que não seja uma simples cadeia de propriedades (ex.: <c>p =&gt; p.NomeSocial ?? p.Nome</c>), e
 /// não há como derivar um alias textual padrão de uma expressão arbitrária — por isso
-/// <see cref="QueryableConfiguration{TEntity}.Build"/> lança <see cref="InvalidOperationException"/>
+/// o registro da <see cref="QueryableConfiguration{TEntity}"/> lança <see cref="InvalidOperationException"/>
 /// se um <c>ForSort(...)</c> ficar sem <see cref="As"/> correspondente.
 /// </remarks>
 public sealed class QueryableSortExpressionBuilder<TEntity> where TEntity : class

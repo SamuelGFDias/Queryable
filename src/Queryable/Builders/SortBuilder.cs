@@ -40,7 +40,7 @@ public class SortBuilder : ISortBuilder
 
         foreach (string field in fields)
         {
-            bool isDescending = field.StartsWith("-");
+            bool isDescending = field.StartsWith('-');
             string propertyName = field.TrimStart('-');
 
             LambdaExpression lambda;
