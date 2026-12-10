@@ -9,8 +9,7 @@ TestResults/
 *.cache
 *.pdb
 
-# Excluir API e solução estendida do pacote
-Api/
+# Excluir a solução do pacote
 Queryable.slnx
 repomix-output.xml
 repomix-output.md

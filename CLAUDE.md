@@ -22,9 +22,15 @@ dotnet pack src/Queryable.EntityFrameworkCore/Queryable.EntityFrameworkCore.cspr
 
 **`dotnet pack` sozinho falha com `NU5026`** (dll não encontrada). `GeneratePackageOnBuild=true` quebra a ordem build→pack padrão, então sempre rode `dotnet build -c Release` antes e passe `--no-build` no pack. Existem agora dois projetos empacotáveis, ambos precisam de `dotnet pack`. O workflow de publicação faz exatamente isso.
 
-Existem duas suítes xUnit: `tests/Queryable.Tests` (núcleo, sem EF Core) e `tests/Queryable.EntityFrameworkCore.Tests` (EF Core contra SQLite in-memory). Rodam com `dotnet test`. A suíte EF importa especificamente porque `List<T>.AsQueryable()` (LINQ-to-Objects) executa em memória `Expression`s que o EF Core não consegue traduzir para SQL — um teste que só passa pela suíte núcleo pode estar verde com uma expressão que quebra em produção contra um provider real; só a suíte EF pega erro de tradução.
+Existem duas suítes de teste (xunit v3 sobre Microsoft.Testing.Platform, ligado em `global.json`): `tests/Queryable.Tests` (núcleo, sem EF Core) e `tests/Queryable.EntityFrameworkCore.Tests` (EF Core contra SQLite in-memory). Rodam com `dotnet test`; cobertura com `dotnet test -- --coverage --coverage-output-format cobertura`. Sem a seção `test` do `global.json`, o SDK 10 tenta o VSTest e falha. A suíte EF importa especificamente porque `List<T>.AsQueryable()` (LINQ-to-Objects) executa em memória `Expression`s que o EF Core não consegue traduzir para SQL — um teste que só passa pela suíte núcleo pode estar verde com uma expressão que quebra em produção contra um provider real; só a suíte EF pega erro de tradução.
 
 Versões de pacote são centralizadas em `Directory.Packages.props` (`ManagePackageVersionsCentrally`) — `PackageReference` no `.csproj` vai **sem** `Version`.
+
+Configuração de build em três camadas: `Directory.Build.props` (raiz: TFM, nullable, determinismo, `ContinuousIntegrationBuild` no CI), `src/Directory.Build.props` (metadados de pacote, XML de documentação, analyzers `latest-recommended`, MinVer e **validação de pacote**) e `tests/Directory.Build.props` (xunit v3). Os `.csproj` só têm o que é próprio de cada projeto. Propriedades condicionadas a `IsPackable` não funcionam no `Directory.Build.props` da raiz, porque ele é importado antes do corpo do `.csproj` — por isso a camada `src/`.
+
+**Validação de pacote (`EnablePackageValidation`, só em Release):** o build compara a API pública com `PackageValidationBaselineVersion` (a última versão publicada) e falha numa quebra. Numa release major intencional, atualize o baseline ou gere o arquivo de supressão com `/p:ApiCompatGenerateSuppressionFile=true`. Localmente precisa das tags (`git fetch --tags`): sem tag, o MinVer gera `0.0.0-alpha` e a validação acusa versão de assembly menor que o baseline.
+
+CI: `.github/workflows/ci.yml` roda build Release + as duas suítes em todo push na `main` e em PR.
 
 ## Arquitetura
 
@@ -103,7 +109,7 @@ Da mesma forma, no pacote EF Core o namespace `Queryable.EntityFrameworkCore` co
 
 ## Publicação no NuGet
 
-`.github/workflows/publish.yml` dispara em tag `v*`: build Release → `dotnet test` (as duas suítes precisam passar) → pack dos DOIS projetos → `NuGet/login@v1` (OIDC, sem secret, user `samueldias21`) → `dotnet nuget push --skip-duplicate`.
+`.github/workflows/publish.yml` dispara em tag `v*`: build Release → `dotnet test` (as duas suítes precisam passar) → pack dos DOIS projetos → `NuGet/login@v1` (OIDC, sem secret, user `samueldias21`) → `dotnet nuget push --skip-duplicate` → GitHub Release com notas geradas (`gh release create --generate-notes`, por isso o job tem `contents: write`).
 
 Ambos os pacotes (`Queryable.DynamicFilter` e `Queryable.DynamicFilter.EntityFrameworkCore`) compartilham a mesma versão, derivada da tag, então saem sempre em par.
 
@@ -138,7 +144,7 @@ Mensagens de commit seguem `AGENTS.md`: `<ícone> Queryable - <categoria>: <desc
 
 ## Repomix
 
-`repomix.config.json` empacota o repo em Markdown para consumo por LLM. `.repomixignore` ainda exclui `Api/` (projeto já removido) e `Queryable.slnx`. `repomix-output.xml` é um artefato versionado e desatualizado (formato XML antigo, anterior ao move para `src/`); a config atual gera `repomix-output.md`, que é gitignorado.
+`repomix.config.json` empacota o repo em Markdown para consumo por LLM. `.repomixignore` exclui `Queryable.slnx` e as saídas do próprio repomix; a config atual gera `repomix-output.md`, que é gitignorado.
 
 ## Propostas em aberto
 
