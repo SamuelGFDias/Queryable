@@ -14,11 +14,15 @@ namespace Queryable.Tests;
 public class FilterOperatorsTests
 {
     [Fact]
-    public void All_ContemExatamenteOsOitoOperadoresEsperados()
+    public void All_ContemExatamenteOsOperadoresEsperados()
     {
-        var esperados = new HashSet<string> { "eq", "gt", "lt", "gte", "lte", "contains", "in", "neq" };
+        var esperados = new HashSet<string>
+        {
+            "eq", "gt", "lt", "gte", "lte", "contains", "in", "neq",
+            "startswith", "endswith", "nin", "isnull", "icontains", "istartswith", "iendswith"
+        };
 
-        Assert.Equal(8, FilterOperators.All.Count);
+        Assert.Equal(15, FilterOperators.All.Count);
         Assert.Equal(esperados, FilterOperators.All.ToHashSet());
     }
 
