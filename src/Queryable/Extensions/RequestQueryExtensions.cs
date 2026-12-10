@@ -96,6 +96,7 @@ public static class RequestQueryExtensions
             FilterLimitValidator.Validate(spec.Filter, limits);
 
         FilterLimitValidator.ValidatePageSize(spec.PageSize, limits);
+        FilterLimitValidator.ValidateSort(spec.Sort, limits);
 
         return spec;
     }

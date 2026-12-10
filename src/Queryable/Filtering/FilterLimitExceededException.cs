@@ -19,7 +19,10 @@ public enum FilterLimitKind
     MaxInItems,
 
     /// <summary>Ver <see cref="FilterLimits.MaxPageSize"/>.</summary>
-    MaxPageSize
+    MaxPageSize,
+
+    /// <summary>Número de campos em <c>sort</c> acima de <see cref="FilterLimits.MaxSortFields"/>.</summary>
+    MaxSortFields
 }
 
 /// <summary>

@@ -70,6 +70,14 @@ public sealed class FilterLimits
     public int MaxPageSize { get; set; } = 1000;
 
     /// <summary>
+    /// Número máximo de campos em <c>sort</c> (ex.: <c>sort=nome,-preco</c> tem 2). Default: 10.
+    /// Sem teto, uma lista arbitrariamente longa vira um <c>ORDER BY</c> arbitrariamente longo.
+    /// Verificado por <see cref="FilterLimitValidator.ValidateSort"/> no model binder e em
+    /// <c>RequestQueryExtensions.ToQuerySpec</c>.
+    /// </summary>
+    public int MaxSortFields { get; set; } = 10;
+
+    /// <summary>
     /// Instância padrão compartilhada (todos os valores nos defaults acima), usada como
     /// <b>fallback</b> por código estático que não tem acesso ao container de DI —
     /// <see cref="FilterExpressionParser.Parse(string,FilterLimits?)"/> e

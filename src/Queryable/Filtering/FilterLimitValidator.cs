@@ -87,6 +87,28 @@ public static class FilterLimitValidator
     }
 
     /// <summary>
+    /// Valida o número de campos de <paramref name="sort"/> (separados por vírgula) contra
+    /// <see cref="FilterLimits.MaxSortFields"/>. Nulo ou vazio não é erro.
+    /// </summary>
+    /// <exception cref="FilterLimitExceededException">Quando há mais campos que o teto.</exception>
+    public static void ValidateSort(string? sort, FilterLimits? limits = null)
+    {
+        if (string.IsNullOrWhiteSpace(sort))
+            return;
+
+        limits ??= FilterLimits.Default;
+
+        int fields = sort.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length;
+        if (fields > limits.MaxSortFields)
+            throw new FilterLimitExceededException(
+                FilterLimitKind.MaxSortFields,
+                fields,
+                limits.MaxSortFields,
+                $"Ordenação excede o número máximo de campos permitido: encontrado {fields}, " +
+                $"permitido {limits.MaxSortFields}.");
+    }
+
+    /// <summary>
     /// Valida <paramref name="pageSize"/> contra <see cref="FilterLimits.MaxPageSize"/> (de
     /// <paramref name="limits"/>, ou <see cref="FilterLimits.Default"/> quando <c>null</c>).
     /// Chame com o valor já normalizado pelo setter de <c>QuerySpec&lt;T&gt;.PageSize</c> — este

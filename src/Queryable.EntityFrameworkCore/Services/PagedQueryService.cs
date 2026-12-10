@@ -40,12 +40,63 @@ public class PagedQueryService(IQuerySpecApplier querySpecApplier, FilterLimits?
 
         QuerySpec<TEntity> spec = request.ToQuerySpec<TEntity>(_limits);
 
+        return await ExecuteAsync(query, spec, projection, afterSpec, ct);
+    }
+
+    public Task<PagedResult<TDto>> ApplyFilterPaginatedAsync<TEntity, TDto>(
+        IQueryable<TEntity> query,
+        QuerySpec<TEntity> spec,
+        Expression<Func<TEntity, TDto>> projection,
+        Func<IQueryable<TEntity>, IQueryable<TEntity>>? afterSpec = null,
+        CancellationToken ct = default)
+        where TEntity : class
+        where TDto : class
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(spec);
+        ArgumentNullException.ThrowIfNull(projection);
+
+        return ExecuteAsync(query, spec, projection, afterSpec, ct);
+    }
+
+    public Task<PagedResult<TDto>> ApplyFilterPaginatedAsync<TEntity, TDto>(
+        IQueryable<TEntity> query,
+        QuerySpec<TEntity> spec,
+        Func<IQueryable<TEntity>, IQueryable<TEntity>>? afterSpec = null,
+        CancellationToken ct = default)
+        where TEntity : class
+        where TDto : class, IProjectable<TEntity, TDto>
+    {
+        return ApplyFilterPaginatedAsync(query, spec, TDto.Projection, afterSpec, ct);
+    }
+
+    private async Task<PagedResult<TDto>> ExecuteAsync<TEntity, TDto>(
+        IQueryable<TEntity> query,
+        QuerySpec<TEntity> spec,
+        Expression<Func<TEntity, TDto>> projection,
+        Func<IQueryable<TEntity>, IQueryable<TEntity>>? afterSpec,
+        CancellationToken ct)
+        where TEntity : class
+        where TDto : class
+    {
         IQueryable<TEntity> filtered = querySpecApplier.Apply(query.AsNoTracking(), spec);
 
         if (afterSpec is not null)
             filtered = afterSpec(filtered);
 
-        int totalCount = spec.SkipTotalCount ? 0 : await filtered.CountAsync(ct);
+        if (spec.SkipTotalCount)
+        {
+            // Sem COUNT: busca um item a mais para saber se existe próxima página (HasNext).
+            List<TDto> pagePlusOne = await filtered
+                .Skip(QuerySpecApplier.SkipCount(spec.Page, spec.PageSize))
+                .Take(spec.PageSize + 1)
+                .Select(projection)
+                .ToListAsync(ct);
+
+            return pagePlusOne.ToPagedResultWithoutCount(spec.Page, spec.PageSize);
+        }
+
+        int totalCount = await filtered.CountAsync(ct);
 
         List<TDto> items = await querySpecApplier.ApplyPaged(filtered, spec)
             .Select(projection)
@@ -54,7 +105,6 @@ public class PagedQueryService(IQuerySpecApplier querySpecApplier, FilterLimits?
         return items.ToPagedResult(spec.Page, spec.PageSize, totalCount);
     }
 
-    /// <inheritdoc />
     public Task<PagedResult<TDto>> ApplyFilterPaginatedAsync<TEntity, TDto>(
         IQueryable<TEntity> query,
         RequestQuery request,

@@ -29,4 +29,21 @@ public static class ServiceCollectionExtensions
 
         return services;
     }
+
+    /// <summary>
+    /// Igual a <see cref="AddQueryableDynamicFilterEfCore(IServiceCollection)"/>, mas registrando
+    /// <see cref="Queryable.Filtering.FilterLimits"/> configurados. Dispensa a ordem de chamadas
+    /// que antes era obrigatória (<c>AddQueryableDynamicFilter(limits =&gt; ...)</c> antes de
+    /// <c>AddQueryableDynamicFilterEfCore()</c>).
+    /// </summary>
+    public static IServiceCollection AddQueryableDynamicFilterEfCore(
+        this IServiceCollection services,
+        Action<Queryable.Filtering.FilterLimits> configureLimits)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configureLimits);
+
+        services.AddQueryableDynamicFilter(configureLimits);
+        return services.AddQueryableDynamicFilterEfCore();
+    }
 }
