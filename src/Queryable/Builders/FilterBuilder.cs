@@ -163,17 +163,19 @@ namespace Queryable.Builders
             PropertyInfo targetProp = path.Last();
             string value = condition.Value;
 
+            string field = condition.Field;
+
             return condition.Operator switch
             {
-                "eq"  => Expression.Equal(member, ConvertValue(value, targetProp)),
-                "neq" => Expression.NotEqual(member, ConvertValue(value, targetProp)),
-                "gt"  => Expression.GreaterThan(member, ConvertValue(value, targetProp)),
-                "lt"  => Expression.LessThan(member, ConvertValue(value, targetProp)),
-                "gte" => Expression.GreaterThanOrEqual(member, ConvertValue(value, targetProp)),
-                "lte" => Expression.LessThanOrEqual(member, ConvertValue(value, targetProp)),
+                "eq"  => Expression.Equal(member, ConvertValue(value, targetProp, field)),
+                "neq" => Expression.NotEqual(member, ConvertValue(value, targetProp, field)),
+                "gt"  => Expression.GreaterThan(member, ConvertValue(value, targetProp, field)),
+                "lt"  => Expression.LessThan(member, ConvertValue(value, targetProp, field)),
+                "gte" => Expression.GreaterThanOrEqual(member, ConvertValue(value, targetProp, field)),
+                "lte" => Expression.LessThanOrEqual(member, ConvertValue(value, targetProp, field)),
                 "contains" when targetProp.PropertyType == typeof(string)
-                    => Expression.Call(member, nameof(string.Contains), null, ConvertValue(value, targetProp)),
-                "in" => BuildInExpression(member, value, targetProp),
+                    => Expression.Call(member, StringContains, ConvertValue(value, targetProp, field)),
+                "in" => BuildInExpression(member, value, targetProp, field),
                 _    => throw new NotSupportedException($"Operador '{condition.Operator}' não suportado para {targetProp.Name}")
             };
         }
@@ -195,21 +197,38 @@ namespace Queryable.Builders
         /// Converte uma única string para o valor tipado correspondente ao tipo alvo.
         /// Lógica escalar compartilhada por <see cref="ConvertValue"/> e <see cref="BuildInExpression"/>.
         /// </summary>
-        private static object? ConvertScalar(string value, Type targetType)
+        /// <remarks>
+        /// Falha de conversão (<see cref="FormatException"/>, <see cref="InvalidCastException"/>,
+        /// <see cref="OverflowException"/>) vira <see cref="ArgumentException"/> com o campo, o valor e
+        /// o tipo esperado: é erro de entrada do cliente (400), não falha interna (500), e assim um
+        /// único <c>catch (ArgumentException)</c> na borda HTTP cobre todos os erros de filtro.
+        /// </remarks>
+        private static object? ConvertScalar(string value, Type targetType, string field)
         {
             Type baseType = Nullable.GetUnderlyingType(targetType) ?? targetType;
 
             if (value.Equals("null", StringComparison.OrdinalIgnoreCase))
                 return null;
 
-            return baseType switch
+            try
             {
-                _ when baseType == typeof(Guid)     => Guid.Parse(value),
-                _ when baseType.IsEnum              => ParseEnum(baseType, value),
-                _ when baseType == typeof(DateOnly) => DateOnly.Parse(value, CultureInfo.InvariantCulture),
-                _ when baseType == typeof(TimeOnly) => TimeOnly.Parse(value, CultureInfo.InvariantCulture),
-                _                                   => Convert.ChangeType(value, baseType, CultureInfo.InvariantCulture)
-            };
+                return baseType switch
+                {
+                    _ when baseType == typeof(Guid)           => Guid.Parse(value),
+                    _ when baseType.IsEnum                    => ParseEnum(baseType, value),
+                    _ when baseType == typeof(DateOnly)       => DateOnly.Parse(value, CultureInfo.InvariantCulture),
+                    _ when baseType == typeof(TimeOnly)       => TimeOnly.Parse(value, CultureInfo.InvariantCulture),
+                    // DateTimeOffset e TimeSpan não implementam IConvertible: Convert.ChangeType lançaria InvalidCastException.
+                    _ when baseType == typeof(DateTimeOffset) => DateTimeOffset.Parse(value, CultureInfo.InvariantCulture),
+                    _ when baseType == typeof(TimeSpan)       => TimeSpan.Parse(value, CultureInfo.InvariantCulture),
+                    _                                         => Convert.ChangeType(value, baseType, CultureInfo.InvariantCulture)
+                };
+            }
+            catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
+            {
+                throw new ArgumentException(
+                    $"Valor '{value}' inválido para o campo '{field}' (tipo esperado: {baseType.Name}).", ex);
+            }
         }
 
         /// <summary>
@@ -257,21 +276,40 @@ namespace Queryable.Builders
             }
         }
 
-        private static Expression ConvertValue(string value, PropertyInfo property)
+        private static Expression ConvertValue(string value, PropertyInfo property, string field)
         {
             Type targetType = property.PropertyType;
-            object? converted = ConvertScalar(value, targetType);
+            object? converted = ConvertScalar(value, targetType, field);
 
-            return Expression.Constant(converted, targetType);
+            if (converted is null && targetType.IsValueType && Nullable.GetUnderlyingType(targetType) is null)
+                throw new ArgumentException($"O campo '{field}' não aceita null.");
+
+            return Parameterize(converted, targetType);
         }
 
-        private static Expression BuildInExpression(Expression member, string csv, PropertyInfo property)
+        /// <summary>
+        /// Embrulha o valor num <see cref="ValueHolder{T}"/> e devolve o acesso à sua propriedade,
+        /// em vez de um <see cref="Expression.Constant(object?, Type)"/> direto. O EF Core escreve
+        /// <see cref="ConstantExpression"/> como literal no SQL, então cada valor distinto geraria um
+        /// SQL novo — enchendo o cache de consultas compiladas do EF e o cache de planos do banco.
+        /// Um acesso a membro sobre constante é o mesmo formato que o compilador C# gera para uma
+        /// variável capturada em closure, e o EF Core o extrai como parâmetro (<c>@p</c>).
+        /// </summary>
+        private static MemberExpression Parameterize(object? value, Type type)
+        {
+            Type holderType = typeof(ValueHolder<>).MakeGenericType(type);
+            object holder = Activator.CreateInstance(holderType, value)!;
+
+            return Expression.Property(Expression.Constant(holder, holderType), nameof(ValueHolder<object>.Value));
+        }
+
+        private static Expression BuildInExpression(Expression member, string csv, PropertyInfo property, string field)
         {
             Type itemType = property.PropertyType;
             object?[] convertedValues = csv.Split(',')
                                            .Select(v => v.Trim())
                                            .Where(v => v.Length > 0)
-                                           .Select(v => ConvertScalar(v, itemType))
+                                           .Select(v => ConvertScalar(v, itemType, field))
                                            .ToArray();
 
             if (convertedValues.Length == 0)
@@ -281,17 +319,26 @@ namespace Queryable.Builders
             for (int i = 0; i < convertedValues.Length; i++)
                 typedArray.SetValue(convertedValues[i], i);
 
-            MethodInfo containsMethod = typeof(Enumerable)
-                                       .GetMethods(BindingFlags.Static | BindingFlags.Public)
-                                       .First(m => m.Name == "Contains" && m.GetParameters().Length == 2)
-                                       .MakeGenericMethod(itemType);
+            MethodInfo containsMethod = EnumerableContains.MakeGenericMethod(itemType);
 
-            ConstantExpression arrayExpr = Expression.Constant(
-                typedArray,
-                typeof(IEnumerable<>).MakeGenericType(itemType)
-            );
+            // Parametrizado pelo mesmo motivo de ConvertValue: o EF Core 8+ envia a lista como um
+            // único parâmetro (array/JSON) em vez de inlinear cada item como literal no IN (...).
+            MemberExpression arrayExpr = Parameterize(typedArray, typedArray.GetType());
 
             return Expression.Call(containsMethod, arrayExpr, member);
+        }
+
+        private static readonly MethodInfo StringContains =
+            typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!;
+
+        private static readonly MethodInfo EnumerableContains =
+            typeof(Enumerable).GetMethods(BindingFlags.Static | BindingFlags.Public)
+                              .First(m => m.Name == nameof(Enumerable.Contains) && m.GetParameters().Length == 2);
+
+        /// <summary>Portador de valor para parametrização — ver <see cref="Parameterize"/>.</summary>
+        private sealed class ValueHolder<TValue>(TValue value)
+        {
+            public TValue Value { get; } = value;
         }
     }
 }

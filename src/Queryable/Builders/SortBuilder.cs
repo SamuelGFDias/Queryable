@@ -85,12 +85,13 @@ public class SortBuilder : ISortBuilder
     }
 
     /// <summary>
-    /// Invoca <c>OrderBy</c>/<c>OrderByDescending</c>/<c>ThenBy</c>/<c>ThenByDescending</c> de
-    /// <see cref="System.Linq.Queryable"/> por reflexão (necessário por causa do sombreamento do
-    /// namespace raiz <c>Queryable</c> — ver CLAUDE.md, seção "Colisão de namespace"). Extraído em
-    /// método próprio para ser compartilhado pelo caminho de propriedade simples (<c>Expression.Property</c>)
-    /// e pelo caminho de expressão de ordenação composta (<c>ForSort</c>), que só diferem em como
-    /// a <see cref="LambdaExpression"/> e o tipo da chave são obtidos.
+    /// Aplica <c>OrderBy</c>/<c>OrderByDescending</c>/<c>ThenBy</c>/<c>ThenByDescending</c> de
+    /// <see cref="System.Linq.Queryable"/> montando a <see cref="MethodCallExpression"/> diretamente
+    /// e entregando ao provider, sem <c>MethodInfo.Invoke</c>. As definições genéricas dos quatro
+    /// métodos são resolvidas uma única vez (<see cref="OrderMethods"/>); por requisição só sobra o
+    /// <c>MakeGenericMethod</c>. O nome por extenso <see cref="System.Linq.Queryable"/> é necessário
+    /// por causa do sombreamento do namespace raiz <c>Queryable</c> — ver CLAUDE.md, seção
+    /// "Colisão de namespace".
     /// </summary>
     private static IOrderedQueryable<T> InvokeOrderMethod<T>(
         IQueryable<T> source,
@@ -98,11 +99,16 @@ public class SortBuilder : ISortBuilder
         Type keyType,
         string method)
     {
-        object? result = typeof(System.Linq.Queryable).GetMethods()
-                                                      .First(m => m.Name == method && m.GetParameters().Length == 2)
-                                                      .MakeGenericMethod(typeof(T), keyType)
-                                                      .Invoke(null, [source, lambda]);
+        MethodInfo generic = OrderMethods[method].MakeGenericMethod(typeof(T), keyType);
+        MethodCallExpression call = Expression.Call(generic, source.Expression, Expression.Quote(lambda));
 
-        return (IOrderedQueryable<T>)result!;
+        return (IOrderedQueryable<T>)source.Provider.CreateQuery<T>(call);
     }
+
+    private static readonly Dictionary<string, MethodInfo> OrderMethods =
+        new[] { "OrderBy", "OrderByDescending", "ThenBy", "ThenByDescending" }
+            .ToDictionary(
+                name => name,
+                name => typeof(System.Linq.Queryable).GetMethods()
+                                                     .First(m => m.Name == name && m.GetParameters().Length == 2));
 }
