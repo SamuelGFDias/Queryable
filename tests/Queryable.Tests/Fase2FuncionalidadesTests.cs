@@ -103,3 +103,23 @@ public class Fase2FuncionalidadesTests
         Assert.Equal(Produtos().Select(p => p.Nome), new SortBuilder().ApplySort(Produtos().AsQueryable(), "").Select(p => p.Nome));
     }
 }
+
+public class KeysetBinderTests
+{
+    [Fact]
+    public void After_EhChaveReservada_NaoViraFiltro()
+    {
+        var spec = Queryable.Extensions.QuerySpecModelBinder<object>.BuildSpec(
+            [new("after", "abc"), new("nome", "x")]);
+
+        Assert.Equal("abc", spec.After);
+        Assert.False(spec.Filters.ContainsKey("after"));
+    }
+
+    [Fact]
+    public void RequestQuery_After_PassaParaOSpec()
+    {
+        var spec = new Queryable.Core.RequestQuery { After = "abc" }.ToQuerySpec<object>();
+        Assert.Equal("abc", spec.After);
+    }
+}

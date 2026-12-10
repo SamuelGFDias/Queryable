@@ -103,6 +103,10 @@ public partial class QuerySpecModelBinder<T> : IModelBinder
             } else if (key.Equals("sort", StringComparison.OrdinalIgnoreCase))
             {
                 spec.Sort = value;
+            } else if (key.Equals("after", StringComparison.OrdinalIgnoreCase))
+            {
+                // Cursor da paginação por cursor (keyset). Chave reservada: nunca vira filtro.
+                spec.After = string.IsNullOrWhiteSpace(value) ? null : value.ToString();
             } else if (key.Equals("skipTotalCount", StringComparison.OrdinalIgnoreCase))
             {
                 spec.SkipTotalCount = bool.TryParse(value, out bool skip) && skip;

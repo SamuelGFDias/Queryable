@@ -87,6 +87,7 @@ public static class RequestQueryExtensions
             Page = request.Page,
             PageSize = request.PageSize,
             SkipTotalCount = request.SkipTotalCount,
+            After = request.After,
             Filter = CombineFilters(request.Filter, ParseFilterExpression(request.FilterExpression, limits))
         };
 

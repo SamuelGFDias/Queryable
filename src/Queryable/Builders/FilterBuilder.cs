@@ -377,7 +377,7 @@ namespace Queryable.Builders
         /// Um acesso a membro sobre constante é o mesmo formato que o compilador C# gera para uma
         /// variável capturada em closure, e o EF Core o extrai como parâmetro (<c>@p</c>).
         /// </summary>
-        private static MemberExpression Parameterize(object? value, Type type)
+        internal static MemberExpression Parameterize(object? value, Type type)
         {
             Type holderType = typeof(ValueHolder<>).MakeGenericType(type);
             object holder = Activator.CreateInstance(holderType, value)!;

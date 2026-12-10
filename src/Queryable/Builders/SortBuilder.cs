@@ -85,7 +85,7 @@ public class SortBuilder : ISortBuilder
         return keys;
     }
 
-    private static IOrderedQueryable<T> ApplyKeys<T>(IQueryable<T> query, IReadOnlyList<SortKey> keys)
+    internal static IOrderedQueryable<T> ApplyKeys<T>(IQueryable<T> query, IReadOnlyList<SortKey> keys)
     {
         IOrderedQueryable<T>? ordered = null;
         for (int i = 0; i < keys.Count; i++)

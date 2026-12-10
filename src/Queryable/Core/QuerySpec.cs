@@ -63,6 +63,14 @@ public class QuerySpec<T>
     public bool SkipTotalCount { get; set; }
 
     /// <summary>
+    /// Cursor opaco da paginação por cursor (keyset): o <c>NextCursor</c> devolvido pela página
+    /// anterior. Só é usado pela paginação por cursor (<c>ApplyFilterKeysetAsync</c> /
+    /// <see cref="KeysetPagination"/>); a paginação por número de página o ignora.
+    /// Na query string, chave reservada <c>after</c>. Valor padrão: <c>null</c> (primeira página).
+    /// </summary>
+    public string? After { get; set; }
+
+    /// <summary>
     /// Binding para <b>Minimal API</b>: com este método, um parâmetro <c>QuerySpec&lt;T&gt;</c> num
     /// endpoint (<c>app.MapGet("/produtos", (QuerySpec&lt;Produto&gt; spec) =&gt; ...)</c>) é montado da
     /// query string automaticamente, com a mesma regra do model binder do MVC
