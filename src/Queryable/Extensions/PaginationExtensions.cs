@@ -1,6 +1,6 @@
-﻿using Queryable.Core;
+﻿using Queryable.DynamicFilter.Core;
 
-namespace Queryable.Extensions;
+namespace Queryable.DynamicFilter.Extensions;
 
 public static class PaginationExtensions
 {

@@ -1,4 +1,4 @@
-using Queryable.Attributes;
+using Queryable.DynamicFilter.Attributes;
 
 namespace Queryable.Tests;
 

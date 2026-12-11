@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Reflection;
 
-namespace Queryable.Configuration;
+namespace Queryable.DynamicFilter.Configuration;
 
 /// <summary>
 /// Guarda, por <see cref="Type"/> de entidade, o resultado de uma <see cref="QueryableConfiguration{TEntity}"/>

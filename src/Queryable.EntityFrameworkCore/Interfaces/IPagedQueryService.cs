@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
-using Queryable.Core;
+using Queryable.DynamicFilter.Core;
 
-namespace Queryable.EntityFrameworkCore.Interfaces;
+namespace Queryable.DynamicFilter.EntityFrameworkCore.Interfaces;
 
 /// <summary>
 /// Aplica filtro, ordenação e paginação dinâmicos (via <see cref="QuerySpec{T}"/>)

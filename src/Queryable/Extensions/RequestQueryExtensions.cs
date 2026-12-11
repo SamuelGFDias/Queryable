@@ -1,7 +1,7 @@
-using Queryable.Core;
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.Filtering;
 
-namespace Queryable.Extensions;
+namespace Queryable.DynamicFilter.Extensions;
 
 /// <summary>
 /// Extensões para converter um <see cref="RequestQuery"/> (modelo achatado de requisição)

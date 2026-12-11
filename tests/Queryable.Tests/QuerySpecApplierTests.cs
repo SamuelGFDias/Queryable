@@ -1,7 +1,7 @@
 using Xunit;
-using Queryable.Builders;
-using Queryable.Core;
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.Filtering;
 
 namespace Queryable.Tests;
 

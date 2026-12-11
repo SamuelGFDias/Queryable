@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageId>Queryable.DynamicFilter.EntityFrameworkCore</PackageId>
+    <AssemblyName>Queryable.DynamicFilter.EntityFrameworkCore</AssemblyName>
+    <RootNamespace>Queryable.DynamicFilter.EntityFrameworkCore</RootNamespace>
     <Title>Queryable.DynamicFilter.EntityFrameworkCore</Title>
     <Description>Integração Entity Framework Core para o Queryable.DynamicFilter: paginação assíncrona com projeção para DTO.</Description>
   </PropertyGroup>

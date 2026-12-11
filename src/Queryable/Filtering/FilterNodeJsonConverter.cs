@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Queryable.Filtering;
+namespace Queryable.DynamicFilter.Filtering;
 
 /// <summary>
 /// Conversor JSON polimórfico para <see cref="FilterNode"/>. Resolve o tipo concreto do nó por
@@ -43,7 +43,7 @@ namespace Queryable.Filtering;
 /// uma instância construída com esses limites em <see cref="JsonSerializerOptions.Converters"/>
 /// — o <c>System.Text.Json</c> dá precedência a um conversor registrado nas opções sobre o
 /// atributo do tipo. O helper
-/// <see cref="Queryable.Extensions.JsonSerializerOptionsExtensions.AddQueryableFilterLimits"/>
+/// <see cref="Queryable.DynamicFilter.Extensions.JsonSerializerOptionsExtensions.AddQueryableFilterLimits"/>
 /// faz exatamente isso; o README mostra como ligá-lo às <c>JsonOptions</c> do MVC e da Minimal API.
 /// </para>
 /// </remarks>

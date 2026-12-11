@@ -1,10 +1,10 @@
 ﻿using System.Linq.Expressions;
 using System.Reflection;
-using Queryable.Configuration;
-using Queryable.Extensions;
-using Queryable.Interfaces;
+using Queryable.DynamicFilter.Configuration;
+using Queryable.DynamicFilter.Extensions;
+using Queryable.DynamicFilter.Interfaces;
 
-namespace Queryable.Builders;
+namespace Queryable.DynamicFilter.Builders;
 
 public class SortBuilder : ISortBuilder
 {

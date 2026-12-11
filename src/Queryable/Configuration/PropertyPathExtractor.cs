@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using System.Reflection;
 
-namespace Queryable.Configuration;
+namespace Queryable.DynamicFilter.Configuration;
 
 /// <summary>
 /// Extrai, a partir de uma <see cref="LambdaExpression"/> em forma de seletor de propriedade

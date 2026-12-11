@@ -1,6 +1,6 @@
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Filtering;
 
-namespace Queryable.Core;
+namespace Queryable.DynamicFilter.Core;
 
 /// <summary>
 /// Modelo achatado de requisição, pensado para APIs que recebem os parâmetros
@@ -60,8 +60,8 @@ public class RequestQuery
     /// <summary>
     /// Quantidade de itens por página. Valor padrão: <c>10</c>. Valores menores ou iguais a zero
     /// são descartados por <c>ToQuerySpec</c> (mantém o default); valores acima de
-    /// <see cref="Queryable.Filtering.FilterLimits.MaxPageSize"/> fazem <c>ToQuerySpec</c> lançar
-    /// <see cref="Queryable.Filtering.FilterLimitExceededException"/> — ver
+    /// <see cref="Queryable.DynamicFilter.Filtering.FilterLimits.MaxPageSize"/> fazem <c>ToQuerySpec</c> lançar
+    /// <see cref="Queryable.DynamicFilter.Filtering.FilterLimitExceededException"/> — ver
     /// <see cref="QuerySpec{T}.PageSize"/>.
     /// </summary>
     public int PageSize { get; set; } = 10;

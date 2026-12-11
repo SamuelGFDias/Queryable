@@ -1,4 +1,4 @@
-﻿namespace Queryable.Core;
+﻿namespace Queryable.DynamicFilter.Core;
 
 public class PagedResult<T>
 {

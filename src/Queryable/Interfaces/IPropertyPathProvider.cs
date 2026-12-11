@@ -1,8 +1,8 @@
 using System.Linq.Expressions;
 using System.Reflection;
-using Queryable.Configuration;
+using Queryable.DynamicFilter.Configuration;
 
-namespace Queryable.Interfaces;
+namespace Queryable.DynamicFilter.Interfaces;
 
 /// <summary>
 /// Resolve, para um tipo <c>T</c>, o mapa de alias para a cadeia de
@@ -60,7 +60,7 @@ public interface IPropertyPathProvider
     /// </summary>
     /// <remarks>
     /// Membro com implementação padrão (aditivo, para não quebrar implementações externas): devolve
-    /// lista vazia. <see cref="Queryable.Extensions.ReflectionPropertyPathProvider"/> sobrescreve.
+    /// lista vazia. <see cref="Queryable.DynamicFilter.Extensions.ReflectionPropertyPathProvider"/> sobrescreve.
     /// </remarks>
     IReadOnlyList<SortKey> GetDefaultSort<T>() => [];
 
@@ -71,7 +71,7 @@ public interface IPropertyPathProvider
     /// </summary>
     /// <remarks>
     /// Implementação padrão (aditiva): invoca <see cref="GetPaths{T}(QueryableUsage)"/> por reflexão.
-    /// <see cref="Queryable.Extensions.ReflectionPropertyPathProvider"/> sobrescreve, compartilhando o cache.
+    /// <see cref="Queryable.DynamicFilter.Extensions.ReflectionPropertyPathProvider"/> sobrescreve, compartilhando o cache.
     /// </remarks>
     IReadOnlyDictionary<string, List<PropertyInfo>> GetPathsForType(Type type, QueryableUsage usage)
     {

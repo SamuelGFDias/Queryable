@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
-using Queryable.Core;
-using Queryable.EntityFrameworkCore.Interfaces;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.EntityFrameworkCore.Interfaces;
 
 namespace Queryable.Sample.Api;
 

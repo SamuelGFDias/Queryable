@@ -3,10 +3,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Primitives;
-using Queryable.Core;
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.Filtering;
 
-namespace Queryable.Extensions;
+namespace Queryable.DynamicFilter.Extensions;
 
 public partial class QuerySpecModelBinder<T> : IModelBinder
 {
@@ -112,7 +112,7 @@ public partial class QuerySpecModelBinder<T> : IModelBinder
                 spec.SkipTotalCount = bool.TryParse(value, out bool skip) && skip;
             } else if (key.Equals("filter", StringComparison.OrdinalIgnoreCase))
             {
-                // Mini-linguagem textual de filtros compostos (Queryable.Filtering.FilterExpressionParser).
+                // Mini-linguagem textual de filtros compostos (Queryable.DynamicFilter.Filtering.FilterExpressionParser).
                 // Ausente ou vazia/só espaços: nada muda (spec.Filter permanece null). Nunca cai
                 // no ramo abaixo que popula spec.Filters — "filter" não é uma chave de filtro
                 // simples campo__operador=valor.

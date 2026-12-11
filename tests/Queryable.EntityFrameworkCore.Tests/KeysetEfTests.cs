@@ -1,12 +1,12 @@
 using global::Microsoft.EntityFrameworkCore;
 using global::Microsoft.Extensions.DependencyInjection;
-using Queryable.EntityFrameworkCore.Extensions;
-using Queryable.EntityFrameworkCore.Interfaces;
-using Queryable.Builders;
-using Queryable.Configuration;
-using Queryable.Core;
-using Queryable.EntityFrameworkCore.Services;
-using Queryable.Extensions;
+using Queryable.DynamicFilter.EntityFrameworkCore.Extensions;
+using Queryable.DynamicFilter.EntityFrameworkCore.Interfaces;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Configuration;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.EntityFrameworkCore.Services;
+using Queryable.DynamicFilter.Extensions;
 using Xunit;
 
 namespace Queryable.EntityFrameworkCore.Tests;

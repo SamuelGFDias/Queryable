@@ -1,10 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Queryable.EntityFrameworkCore.Interfaces;
-using Queryable.EntityFrameworkCore.Services;
-using Queryable.Extensions;
+using Queryable.DynamicFilter.EntityFrameworkCore.Interfaces;
+using Queryable.DynamicFilter.EntityFrameworkCore.Services;
+using Queryable.DynamicFilter.Extensions;
 
-namespace Queryable.EntityFrameworkCore.Extensions;
+namespace Queryable.DynamicFilter.EntityFrameworkCore.Extensions;
 
 /// <summary>
 /// Extensões de <see cref="IServiceCollection"/> para registrar os serviços
@@ -32,13 +32,13 @@ public static class ServiceCollectionExtensions
 
     /// <summary>
     /// Igual a <see cref="AddQueryableDynamicFilterEfCore(IServiceCollection)"/>, mas registrando
-    /// <see cref="Queryable.Filtering.FilterLimits"/> configurados. Dispensa a ordem de chamadas
+    /// <see cref="Queryable.DynamicFilter.Filtering.FilterLimits"/> configurados. Dispensa a ordem de chamadas
     /// que antes era obrigatória (<c>AddQueryableDynamicFilter(limits =&gt; ...)</c> antes de
     /// <c>AddQueryableDynamicFilterEfCore()</c>).
     /// </summary>
     public static IServiceCollection AddQueryableDynamicFilterEfCore(
         this IServiceCollection services,
-        Action<Queryable.Filtering.FilterLimits> configureLimits)
+        Action<Queryable.DynamicFilter.Filtering.FilterLimits> configureLimits)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configureLimits);

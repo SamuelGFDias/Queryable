@@ -1,7 +1,7 @@
 using System.Reflection;
 using Xunit;
-using Queryable.Extensions;
-using Queryable.Interfaces;
+using Queryable.DynamicFilter.Extensions;
+using Queryable.DynamicFilter.Interfaces;
 
 namespace Queryable.Tests;
 

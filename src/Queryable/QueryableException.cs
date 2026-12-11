@@ -1,4 +1,4 @@
-namespace Queryable;
+namespace Queryable.DynamicFilter;
 
 /// <summary>
 /// Base de todo erro de <b>entrada do cliente</b> lançado pela biblioteca (filtro, ordenação,

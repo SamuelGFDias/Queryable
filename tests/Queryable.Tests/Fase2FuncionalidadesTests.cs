@@ -1,7 +1,7 @@
-using Queryable.Builders;
-using Queryable.Configuration;
-using Queryable.Extensions;
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Configuration;
+using Queryable.DynamicFilter.Extensions;
+using Queryable.DynamicFilter.Filtering;
 using Xunit;
 
 namespace Queryable.Tests;
@@ -109,7 +109,7 @@ public class KeysetBinderTests
     [Fact]
     public void After_EhChaveReservada_NaoViraFiltro()
     {
-        var spec = Queryable.Extensions.QuerySpecModelBinder<object>.BuildSpec(
+        var spec = Queryable.DynamicFilter.Extensions.QuerySpecModelBinder<object>.BuildSpec(
             [new("after", "abc"), new("nome", "x")]);
 
         Assert.Equal("abc", spec.After);
@@ -119,7 +119,7 @@ public class KeysetBinderTests
     [Fact]
     public void RequestQuery_After_PassaParaOSpec()
     {
-        var spec = new Queryable.Core.RequestQuery { After = "abc" }.ToQuerySpec<object>();
+        var spec = new Queryable.DynamicFilter.Core.RequestQuery { After = "abc" }.ToQuerySpec<object>();
         Assert.Equal("abc", spec.After);
     }
 }

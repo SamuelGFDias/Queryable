@@ -1,6 +1,6 @@
 using global::Microsoft.EntityFrameworkCore;
-using Queryable.Builders;
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Filtering;
 using Xunit;
 
 namespace Queryable.EntityFrameworkCore.Tests;

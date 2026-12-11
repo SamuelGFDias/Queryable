@@ -1,8 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Filtering;
 
-namespace Queryable.Extensions;
+namespace Queryable.DynamicFilter.Extensions;
 
 /// <summary>
 /// Extensões de <see cref="JsonSerializerOptions"/> para levar os <see cref="FilterLimits"/>

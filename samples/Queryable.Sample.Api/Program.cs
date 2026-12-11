@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Queryable;
-using Queryable.Core;
-using Queryable.EntityFrameworkCore.Extensions;
-using Queryable.EntityFrameworkCore.Interfaces;
-using Queryable.Extensions;
+using Queryable.DynamicFilter;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.EntityFrameworkCore.Extensions;
+using Queryable.DynamicFilter.EntityFrameworkCore.Interfaces;
+using Queryable.DynamicFilter.Extensions;
 using Queryable.Sample.Api;
 
 var builder = WebApplication.CreateBuilder(args);

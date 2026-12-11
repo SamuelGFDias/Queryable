@@ -29,7 +29,9 @@
 
     <!-- Falha o build se a API pública quebrar em relação à última versão publicada. -->
     <EnablePackageValidation Condition="'$(Configuration)' == 'Release'">true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>10.12.0</PackageValidationBaselineVersion>
+    <!-- 11.0 é major com quebras intencionais (namespace e assembly renomeados), então não há baseline
+         compatível com a 10.x. Depois de publicar a 11.0.0, volte a ligar com o valor 11.0.0. -->
+    <!-- <PackageValidationBaselineVersion>11.0.0</PackageValidationBaselineVersion> -->
 
     <!-- Versão vem da tag git (v*) via MinVer; em Debug o MinVer é ignorado. -->
     <MinVerSkip Condition="'$(Configuration)' == 'Debug'">true</MinVerSkip>

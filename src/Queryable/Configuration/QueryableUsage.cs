@@ -1,4 +1,4 @@
-namespace Queryable.Configuration;
+namespace Queryable.DynamicFilter.Configuration;
 
 /// <summary>
 /// Indica em qual(is) contexto(s) um alias configurado via <see cref="QueryableConfiguration{TEntity}.For{TProperty}"/>

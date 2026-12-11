@@ -1,14 +1,14 @@
 using global::Microsoft.Data.Sqlite;
 using global::Microsoft.EntityFrameworkCore;
 using global::Microsoft.Extensions.DependencyInjection;
-using Queryable.Core;
-using Queryable.EntityFrameworkCore.Extensions;
-using Queryable.EntityFrameworkCore.Interfaces;
-using Queryable.EntityFrameworkCore.Services;
-using Queryable.Extensions;
-using Queryable.Filtering;
-using Queryable.Builders;
-using Queryable.Interfaces;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.EntityFrameworkCore.Extensions;
+using Queryable.DynamicFilter.EntityFrameworkCore.Interfaces;
+using Queryable.DynamicFilter.EntityFrameworkCore.Services;
+using Queryable.DynamicFilter.Extensions;
+using Queryable.DynamicFilter.Filtering;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Interfaces;
 using Xunit;
 
 namespace Queryable.EntityFrameworkCore.Tests;

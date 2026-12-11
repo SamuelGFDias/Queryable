@@ -1,7 +1,7 @@
 ﻿using System.Linq.Expressions;
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Filtering;
 
-namespace Queryable.Interfaces;
+namespace Queryable.DynamicFilter.Interfaces;
 
 public interface IFilterBuilder
 {
@@ -18,7 +18,7 @@ public interface IFilterBuilder
     /// membro tem corpo padrão e não é obrigatório de sobrescrever. Quem não sobrescrever recebe
     /// <see cref="NotSupportedException"/> ao tentar compilar uma árvore composta. A
     /// implementação concreta fornecida pela própria biblioteca
-    /// (<see cref="Queryable.Builders.FilterBuilder"/>) sobrescreve este método com a compilação
+    /// (<see cref="Queryable.DynamicFilter.Builders.FilterBuilder"/>) sobrescreve este método com a compilação
     /// real.
     /// </remarks>
     Expression<Func<T, bool>> BuildPredicate<T>(FilterNode filter)
@@ -38,7 +38,7 @@ public interface IFilterBuilder
     /// <paramref name="queryParams"/> é considerado. Se <paramref name="filter"/> estiver
     /// preenchido, a implementação padrão aqui não sabe combinar os dois formatos e lança
     /// <see cref="NotSupportedException"/>; a implementação concreta fornecida pela própria
-    /// biblioteca (<see cref="Queryable.Builders.FilterBuilder"/>) sobrescreve este método
+    /// biblioteca (<see cref="Queryable.DynamicFilter.Builders.FilterBuilder"/>) sobrescreve este método
     /// combinando os dois conjuntos de condições por <c>AND</c>.
     /// </para>
     /// </remarks>

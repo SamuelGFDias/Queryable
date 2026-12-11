@@ -1,4 +1,4 @@
-﻿namespace Queryable.Interfaces;
+﻿namespace Queryable.DynamicFilter.Interfaces;
 
 public interface ISortBuilder
 {
@@ -9,6 +9,6 @@ public interface ISortBuilder
     /// paginação por cursor. Implementação padrão (aditiva) lança <see cref="NotSupportedException"/>;
     /// <c>SortBuilder</c> sobrescreve.
     /// </summary>
-    IReadOnlyList<Queryable.Configuration.SortKey> ResolveSortKeys<T>(string? sortFields) =>
+    IReadOnlyList<Queryable.DynamicFilter.Configuration.SortKey> ResolveSortKeys<T>(string? sortFields) =>
         throw new NotSupportedException("Esta implementação de ISortBuilder não resolve chaves de ordenação.");
 }

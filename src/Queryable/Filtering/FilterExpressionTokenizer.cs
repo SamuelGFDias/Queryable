@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Queryable.Filtering;
+namespace Queryable.DynamicFilter.Filtering;
 
 /// <summary>
 /// Tipo de token produzido por <see cref="FilterExpressionTokenizer"/> para a mini-linguagem de

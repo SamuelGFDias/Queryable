@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
 
-namespace Queryable.Configuration;
+namespace Queryable.DynamicFilter.Configuration;
 
 /// <summary>
 /// Uma chave de ordenação resolvida: a expressão da chave e a direção. Usada pela ordenação padrão

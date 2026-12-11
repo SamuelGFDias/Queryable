@@ -1,13 +1,13 @@
 using System.Linq.Expressions;
 using System.Reflection;
 
-namespace Queryable.Configuration;
+namespace Queryable.DynamicFilter.Configuration;
 
 /// <summary>
 /// Classe base para configuração fluente de mapeamento de <typeparamref name="TEntity"/>: permite
 /// declarar aliases (inclusive colapsando value objects, ex.: <c>Usuario.Cpf.Value</c> → <c>cpf</c>)
 /// e restringir o que é endereçável por filtro/ordenação, sem anotar a entidade de domínio com
-/// <see cref="Queryable.Attributes.QueryableAttribute"/>.
+/// <see cref="Queryable.DynamicFilter.Attributes.QueryableAttribute"/>.
 /// </summary>
 /// <remarks>
 /// <para>

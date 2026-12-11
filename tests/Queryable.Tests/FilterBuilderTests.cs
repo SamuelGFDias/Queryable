@@ -1,5 +1,5 @@
 using Xunit;
-using Queryable.Builders;
+using Queryable.DynamicFilter.Builders;
 
 namespace Queryable.Tests;
 

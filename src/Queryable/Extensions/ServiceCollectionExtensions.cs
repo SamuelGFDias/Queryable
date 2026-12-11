@@ -1,13 +1,13 @@
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Queryable.Builders;
-using Queryable.Configuration;
-using Queryable.Core;
-using Queryable.Filtering;
-using Queryable.Interfaces;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Configuration;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.Filtering;
+using Queryable.DynamicFilter.Interfaces;
 
-namespace Queryable.Extensions;
+namespace Queryable.DynamicFilter.Extensions;
 
 /// <summary>
 /// Extensões de <see cref="IServiceCollection"/> para registrar os serviços
@@ -64,7 +64,7 @@ public static class ServiceCollectionExtensions
     /// Igual a <see cref="AddQueryableDynamicFilter(IServiceCollection)"/>, mas permite
     /// customizar os tetos de segurança de filtro composto (<see cref="FilterLimits"/> —
     /// profundidade máxima, número de nós, tamanho da expressão da mini-linguagem, itens de
-    /// <c>in</c>) aplicados por <see cref="Queryable.Filtering.FilterLimitValidator"/> antes da
+    /// <c>in</c>) aplicados por <see cref="Queryable.DynamicFilter.Filtering.FilterLimitValidator"/> antes da
     /// compilação de uma árvore de filtro vinda de cliente externo.
     /// </summary>
     /// <remarks>
@@ -77,7 +77,7 @@ public static class ServiceCollectionExtensions
     /// silenciosamente. Não afeta <see cref="FilterLimits.Default"/> — código
     /// estático sem acesso a DI (uma chamada direta a <c>FilterExpressionParser.Parse</c> fora de
     /// um binder) continua validando contra os defaults. A porta JSON
-    /// (<see cref="Queryable.Filtering.FilterNodeJsonConverter"/>) também usa os defaults, a menos
+    /// (<see cref="Queryable.DynamicFilter.Filtering.FilterNodeJsonConverter"/>) também usa os defaults, a menos
     /// que o conversor seja registrado nas <c>JsonSerializerOptions</c> com os limites
     /// configurados via <see cref="JsonSerializerOptionsExtensions.AddQueryableFilterLimits"/>
     /// (ver a documentação de <see cref="FilterLimits.Default"/>).

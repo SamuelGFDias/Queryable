@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
 
-namespace Queryable.Configuration;
+namespace Queryable.DynamicFilter.Configuration;
 
 /// <summary>
 /// Builder fluente devolvido por <see cref="QueryableConfiguration{TEntity}.ForSort{TKey}"/>, usado

@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageId>Queryable.DynamicFilter</PackageId>
+    <AssemblyName>Queryable.DynamicFilter</AssemblyName>
+    <RootNamespace>Queryable.DynamicFilter</RootNamespace>
     <Title>Queryable.DynamicFilter</Title>
     <Description>Filtro dinâmico com QueryString para APIs em ASP.NET.</Description>
   </PropertyGroup>

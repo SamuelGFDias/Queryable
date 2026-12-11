@@ -1,4 +1,4 @@
-namespace Queryable.Filtering;
+namespace Queryable.DynamicFilter.Filtering;
 
 /// <summary>
 /// Identifica qual dos tetos de <see cref="FilterLimits"/> foi violado, para o chamador

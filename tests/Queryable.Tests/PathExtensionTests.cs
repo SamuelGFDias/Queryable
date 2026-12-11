@@ -1,6 +1,6 @@
 using Xunit;
 using System.Reflection;
-using Queryable.Extensions;
+using Queryable.DynamicFilter.Extensions;
 
 namespace Queryable.Tests;
 

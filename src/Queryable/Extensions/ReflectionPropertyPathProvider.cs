@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
-using Queryable.Configuration;
-using Queryable.Interfaces;
+using Queryable.DynamicFilter.Configuration;
+using Queryable.DynamicFilter.Interfaces;
 
-namespace Queryable.Extensions;
+namespace Queryable.DynamicFilter.Extensions;
 
 /// <summary>
 /// Implementação padrão de <see cref="IPropertyPathProvider"/>. Constrói o mapa de caminhos por
@@ -147,7 +147,7 @@ public sealed class ReflectionPropertyPathProvider : IPropertyPathProvider
     /// Remove do mapa automático qualquer entrada cujo caminho corresponda estruturalmente a um
     /// dos caminhos marcados via <c>Ignore(...)</c>. A comparação é pelo caminho de
     /// <see cref="PropertyInfo"/> (declarante + nome de cada segmento), não pelo texto do alias,
-    /// porque o alias automático pode vir de <see cref="Queryable.Attributes.QueryableAttribute"/>
+    /// porque o alias automático pode vir de <see cref="Queryable.DynamicFilter.Attributes.QueryableAttribute"/>
     /// e não coincidir com o nome literal da propriedade usada em <c>Ignore</c>.
     /// </summary>
     private static void RemoverCaminhosIgnorados(

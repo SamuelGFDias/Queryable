@@ -1,8 +1,8 @@
 ﻿using System.Collections;
 using System.Reflection;
-using Queryable.Attributes;
+using Queryable.DynamicFilter.Attributes;
 
-namespace Queryable.Extensions;
+namespace Queryable.DynamicFilter.Extensions;
 
 public static class PathExtension
 {

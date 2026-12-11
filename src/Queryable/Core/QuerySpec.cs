@@ -1,10 +1,10 @@
 ﻿using System.Reflection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Queryable.Extensions;
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Extensions;
+using Queryable.DynamicFilter.Filtering;
 
-namespace Queryable.Core;
+namespace Queryable.DynamicFilter.Core;
 
 public class QuerySpec<T>
 {
@@ -18,7 +18,7 @@ public class QuerySpec<T>
     /// </summary>
     /// <remarks>
     /// Regra de combinação com <see cref="Filters"/> (aplicada por
-    /// <see cref="Queryable.Core.QuerySpecApplier"/>): se <see cref="Filter"/> for <c>null</c>, o
+    /// <see cref="Queryable.DynamicFilter.Core.QuerySpecApplier"/>): se <see cref="Filter"/> for <c>null</c>, o
     /// comportamento é idêntico ao atual — só <see cref="Filters"/> é considerado. Se ambos
     /// estiverem preenchidos, o predicado final é <c>AND(Filters, Filter)</c> — os dois conjuntos
     /// de condições se combinam por <c>AND</c>, nunca um sobrescreve o outro.

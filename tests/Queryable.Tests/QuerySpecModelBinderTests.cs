@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Primitives;
-using Queryable.Core;
-using Queryable.Extensions;
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.Extensions;
+using Queryable.DynamicFilter.Filtering;
 using Xunit;
 
 namespace Queryable.Tests;
