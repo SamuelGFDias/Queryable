@@ -22,7 +22,7 @@ jobs:
           # MinVer precisa do historico completo e das tags para derivar a versao.
           fetch-depth: 0
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
