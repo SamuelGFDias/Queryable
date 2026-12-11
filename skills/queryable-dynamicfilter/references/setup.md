@@ -21,8 +21,8 @@ dotnet add package Queryable.DynamicFilter.EntityFrameworkCore
 ## 2. Registrar no DI (`Program.cs`)
 
 ```csharp
-using Queryable.Extensions;
-using Queryable.EntityFrameworkCore.Extensions; // só com o pacote EF Core
+using Queryable.DynamicFilter.Extensions;
+using Queryable.DynamicFilter.EntityFrameworkCore.Extensions; // só com o pacote EF Core
 
 // (a) Só o núcleo, limites padrão:
 builder.Services.AddQueryableDynamicFilter();
@@ -30,19 +30,25 @@ builder.Services.AddQueryableDynamicFilter();
 // (b) EF Core, limites padrão (já chama AddQueryableDynamicFilter() por dentro):
 builder.Services.AddQueryableDynamicFilterEfCore();
 
-// (c) EF Core com limites customizados. A ORDEM IMPORTA: a sobrecarga configurada vem antes.
-builder.Services.AddQueryableDynamicFilter(limits =>
+// (c) EF Core com limites customizados (Options pattern: ordem livre, desde a 11.0):
+builder.Services.AddQueryableDynamicFilterEfCore(limits =>
 {
     limits.MaxPageSize = 500;
     limits.MaxNodes = 200;
 });
-builder.Services.AddQueryableDynamicFilterEfCore();
+// ou da configuração:
+builder.Services.Configure<FilterLimits>(builder.Configuration.GetSection("Queryable:Limits"));
+
+// Erros de entrada como 400 com ProblemDetails (errorCode/field):
+builder.Services.AddQueryableProblemDetails();
+// ... e no pipeline:
+app.UseExceptionHandler();
 ```
 
-Na ordem inversa de (c), `AddQueryableDynamicFilterEfCore()` registra os defaults primeiro (com
-`TryAddSingleton`) e a configuração é ignorada sem erro.
+Em projetos na 10.x, a sobrecarga configurada tinha que vir **antes** de
+`AddQueryableDynamicFilterEfCore()`; na 11.0 a ordem não importa.
 
-`FilterLimits` (namespace `Queryable.Filtering`) tem cinco tetos:
+`FilterLimits` (namespace `Queryable.DynamicFilter.Filtering`) tem estes tetos (há também `MaxSortFields` = 10 e `MaxQuantifierDepth` = 2):
 
 | Limite | Default | Protege |
 | --- | --- | --- |
@@ -52,27 +58,11 @@ Na ordem inversa de (c), `AddQueryableDynamicFilterEfCore()` registra os default
 | `MaxInItems` | 200 | itens numa lista `in` de filtro composto |
 | `MaxPageSize` | 1000 | `pageSize` máximo aceito |
 
-### Limites mais permissivos que o default em corpo JSON
+### Limites em corpo JSON
 
-Se o projeto recebe filtro composto em JSON (`[FromBody] RequestQuery` ou `[FromBody] QuerySpec<T>`)
-e configurou limites **maiores** que os defaults, registre também o conversor configurado nas
-opções de JSON. Sem isso o desserializador barra pelos defaults antes de os limites do DI entrarem
-em jogo:
-
-```csharp
-using Queryable.Extensions;
-using Queryable.Filtering;
-
-// Controllers (MVC)
-builder.Services.AddOptions<Microsoft.AspNetCore.Mvc.JsonOptions>()
-    .Configure<FilterLimits>((o, limits) => o.JsonSerializerOptions.AddQueryableFilterLimits(limits));
-
-// Minimal API
-builder.Services.AddOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>()
-    .Configure<FilterLimits>((o, limits) => o.SerializerOptions.AddQueryableFilterLimits(limits));
-```
-
-Limites mais restritivos que os defaults funcionam sem esse registro.
+Na 11.0, os limites configurados chegam sozinhos às `JsonOptions` do MVC e do Minimal API. Em
+projetos na 10.x, quem recebia filtro composto em JSON com limites **maiores** que os defaults
+precisava registrar `AddQueryableFilterLimits` nas `JsonOptions` à mão.
 
 ## 3. Escolher o caminho de integração
 
@@ -90,9 +80,9 @@ builder.Services.AddControllers(options =>
 ```csharp
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Queryable.Core;
-using Queryable.Extensions;
-using Queryable.Interfaces;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.Extensions;
+using Queryable.DynamicFilter.Interfaces;
 
 [ApiController]
 [Route("api/produtos")]
@@ -139,8 +129,8 @@ Não precisa de model binder: `RequestQuery` é um POCO comum.
 
 ```csharp
 using Microsoft.AspNetCore.Mvc;
-using Queryable.Core;
-using Queryable.EntityFrameworkCore.Interfaces;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.EntityFrameworkCore.Interfaces;
 
 [ApiController]
 [Route("api/produtos")]
@@ -176,12 +166,15 @@ public class ProdutosController(AppDbContext context, IPagedQueryService paged) 
 
 ## 4. Fechar a superfície exposta (não pule)
 
-Por padrão **toda propriedade pública** da entidade, e das navegações até 5 níveis, é filtrável e
-ordenável pelo cliente. `[Queryable("alias")]` só renomeia. Para cada entidade exposta, pergunte
-à pessoa se há campos sensíveis (hash de senha, documento, valores internos) e configure:
+Na 11.0, sem configuração, só as propriedades **escalares da raiz** da entidade são filtráveis e
+ordenáveis (números, texto, datas, `bool`, `Guid`, enums). Navegações e coleções exigem
+`For(...)` (ou `ExposeAll()`, que volta ao comportamento da 10.x, em que toda propriedade pública
+e as navegações até 5 níveis eram expostas). `[Queryable("alias")]` só renomeia. Mesmo só com a
+raiz, um escalar sensível (hash de senha, documento, valor interno) fica exposto: para cada
+entidade, pergunte à pessoa e configure:
 
 ```csharp
-using Queryable.Configuration;
+using Queryable.DynamicFilter.Configuration;
 
 public class ProdutoQueryConfiguration : QueryableConfiguration<Produto>
 {
@@ -210,37 +203,31 @@ builder.Services.AddQueryableConfigurationsFromAssembly(typeof(ProdutoQueryConfi
 - Configuração fluente é preferível a `[Queryable]` quando o projeto de domínio não deve
   referenciar o pacote.
 - Coleções não são filtráveis diretamente; para filtrar/ordenar por quantidade de itens:
-  `For(c => c.Produtos.Count).As("qtd_produtos")`.
+  `For(c => c.Produtos.Count).As("qtd_produtos")`. Para `any`/`all` sobre os itens, exponha a
+  coleção: `For(c => c.Produtos)`.
+- Navegação usada pelo frontend: `For(p => p.Categoria.Nome)` (alias `categoria.nome`) ou com
+  `As(...)`.
 
 ## 5. Transformar erros de entrada em `400`
 
-Fora do binder do Caminho A, entrada inválida do cliente sai como exceção do `Apply` /
-`ApplyFilterPaginatedAsync` / `BuildSpec` / `ToQuerySpec`, e vira `500` se ninguém tratar:
-
-| Exceção | Quando |
-| --- | --- |
-| `ArgumentException` | campo inexistente ou restrito ao outro uso, coleção usada direto, enum inválido, lista `in` vazia, `QueryFilter` malformado |
-| `FilterExpressionSyntaxException` (deriva de `ArgumentException`) | sintaxe inválida na mini-linguagem |
-| `FilterLimitExceededException` (deriva de `ArgumentException`) | limite de `FilterLimits` estourado |
-| `FormatException` / `OverflowException` | valor que não converte para o tipo (`preco=abc`, `id=nao-e-guid`) |
-| `NotSupportedException` | operador incompatível com o tipo (`contains` fora de `string`) |
-
-A forma mais segura é tratar só em volta da chamada à biblioteca, para não mascarar bugs do
-próprio código como `400`:
+Na 11.0, todo erro de entrada do cliente é `QueryableException` (deriva de `ArgumentException`),
+com `ErrorCode` estável e `Field`. O registro abaixo responde `400` com `ProblemDetails` e deixa
+passar as exceções que não vieram da biblioteca (não mascara bug do próprio código):
 
 ```csharp
-try
-{
-    return Ok(await paged.ApplyFilterPaginatedAsync(/* ... */));
-}
-catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException or NotSupportedException)
-{
-    return Problem(statusCode: StatusCodes.Status400BadRequest, detail: ex.Message);
-}
+builder.Services.AddQueryableProblemDetails();
+// ...
+app.UseExceptionHandler();
 ```
 
-Se o projeto já tem um `IExceptionHandler`/middleware global, a alternativa é mapear essas
-exceções lá, ciente de que vai pegar também as que não vieram da biblioteca.
+Códigos: `field_not_filterable`, `field_not_sortable`, `collection_not_scalar`, `invalid_value`,
+`invalid_query_filter`, `filter_syntax`, `limit_exceeded`, `page_out_of_range`,
+`operator_not_supported`. O binding do Minimal API lança `BadHttpRequestException` (400) com a
+`QueryableException` dentro, e o mesmo handler trata.
+
+Em projetos na 10.x, os erros eram `ArgumentException` (código via `ex.GetQueryableErrorCode()`
+desde a 10.13.0) e operador incompatível era `NotSupportedException`; trate com
+`catch (ArgumentException)` em volta da chamada à biblioteca.
 
 ## 6. Conferir
 
