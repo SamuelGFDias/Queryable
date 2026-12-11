@@ -1,5 +1,5 @@
 using Xunit;
-using Queryable.Builders;
+using Queryable.DynamicFilter.Builders;
 
 namespace Queryable.Tests;
 
@@ -15,7 +15,7 @@ public class SortBuilderTests
     [Fact]
     public void Sort_CampoSimplesAscendente_OrdenaCorretamente()
     {
-        var builder = new SortBuilder();
+        var builder = new SortBuilder(Exposicao.Tudo());
         List<Produto> resultado = builder.ApplySort(CriarProdutos().AsQueryable(), "nome").ToList();
 
         Assert.Equal(["Caderno", "Caneta", "Lapis"], resultado.Select(p => p.Nome));
@@ -24,7 +24,7 @@ public class SortBuilderTests
     [Fact]
     public void Sort_CampoSimplesDescendente_OrdenaCorretamente()
     {
-        var builder = new SortBuilder();
+        var builder = new SortBuilder(Exposicao.Tudo());
         List<Produto> resultado = builder.ApplySort(CriarProdutos().AsQueryable(), "-nome").ToList();
 
         Assert.Equal(["Lapis", "Caneta", "Caderno"], resultado.Select(p => p.Nome));
@@ -35,7 +35,7 @@ public class SortBuilderTests
     {
         // "Caderno" e "Lapis" têm Preco = 25; "Caneta" tem Preco = 10.
         // Ordenando por -valor,nome: primeiro por Preco desc, depois por Nome asc para desempate.
-        var builder = new SortBuilder();
+        var builder = new SortBuilder(Exposicao.Tudo());
         List<Produto> resultado = builder.ApplySort(CriarProdutos().AsQueryable(), "-valor,nome").ToList();
 
         Assert.Equal(["Caderno", "Lapis", "Caneta"], resultado.Select(p => p.Nome));
@@ -44,7 +44,7 @@ public class SortBuilderTests
     [Fact]
     public void Sort_CampoAninhado_OrdenaPorPropriedadeDeNavegacao()
     {
-        var builder = new SortBuilder();
+        var builder = new SortBuilder(Exposicao.Tudo());
         List<Produto> resultado = builder.ApplySort(CriarProdutos().AsQueryable(), "categoria.nome").ToList();
 
         Assert.Equal(["Escritorio", "Papelaria", "Papelaria"], resultado.Select(p => p.Categoria.Nome));
@@ -53,7 +53,7 @@ public class SortBuilderTests
     [Fact]
     public void Sort_PorAlias_Funciona()
     {
-        var builder = new SortBuilder();
+        var builder = new SortBuilder(Exposicao.Tudo());
         List<Produto> resultado = builder.ApplySort(CriarProdutos().AsQueryable(), "valor").ToList();
 
         Assert.Equal([10m, 25m, 25m], resultado.Select(p => p.Preco));
@@ -66,7 +66,7 @@ public class SortBuilderTests
     public void Sort_NuloOuVazio_NaoLancaEPreservaOrdemOriginal(string? sort)
     {
         List<Produto> produtos = CriarProdutos();
-        var builder = new SortBuilder();
+        var builder = new SortBuilder(Exposicao.Tudo());
 
         var ordenado = builder.ApplySort(produtos.AsQueryable(), sort);
         List<Produto> resultado = ordenado.ToList();
@@ -78,9 +78,9 @@ public class SortBuilderTests
     [Fact]
     public void Sort_CampoInexistente_LancaArgumentException()
     {
-        var builder = new SortBuilder();
+        var builder = new SortBuilder(Exposicao.Tudo());
 
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<QueryableException>(() =>
             builder.ApplySort(CriarProdutos().AsQueryable(), "campoinexistente"));
     }
 }

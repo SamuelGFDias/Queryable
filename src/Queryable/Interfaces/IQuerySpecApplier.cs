@@ -1,6 +1,6 @@
-﻿using Queryable.Core;
+﻿using Queryable.DynamicFilter.Core;
 
-namespace Queryable.Interfaces;
+namespace Queryable.DynamicFilter.Interfaces;
 
 public interface IQuerySpecApplier
 {

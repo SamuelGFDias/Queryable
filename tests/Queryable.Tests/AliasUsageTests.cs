@@ -1,9 +1,9 @@
 using System.Linq.Expressions;
 using System.Reflection;
-using Queryable.Builders;
-using Queryable.Configuration;
-using Queryable.Extensions;
-using Queryable.Interfaces;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Configuration;
+using Queryable.DynamicFilter.Extensions;
+using Queryable.DynamicFilter.Interfaces;
 using Xunit;
 
 namespace Queryable.Tests;
@@ -35,13 +35,13 @@ public class AliasUsageTests
         public void ChamarOnlyMapped() => OnlyMapped();
     }
 
-    /// <summary>Implementação mínima externa de <see cref="IPropertyPathProvider"/>, só com <c>GetPaths&lt;T&gt;()</c> — prova dos DIMs (caso 14).</summary>
+    /// <summary>Implementação mínima externa de <see cref="IPropertyPathProvider"/>, só com o membro obrigatório — prova dos DIMs restantes (caso 14).</summary>
     private sealed class ProviderMinimo : IPropertyPathProvider
     {
-        public IReadOnlyDictionary<string, List<PropertyInfo>> GetPaths<T>()
+        public IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> GetPaths<T>(QueryableUsage usage)
         {
             var caminho = new List<PropertyInfo> { typeof(Produto).GetProperty(nameof(Produto.Nome))! };
-            return new Dictionary<string, List<PropertyInfo>>(StringComparer.OrdinalIgnoreCase)
+            return new Dictionary<string, IReadOnlyList<PropertyInfo>>(StringComparer.OrdinalIgnoreCase)
             {
                 ["nome"] = caminho
             };
@@ -136,7 +136,7 @@ public class AliasUsageTests
         config.ChamarFor(p => p.Nome).As("soOrdenacao").SortOnly();
         var filterBuilder = new FilterBuilder(CriarProvider(config));
 
-        ArgumentException ex = Assert.Throws<ArgumentException>(() =>
+        ArgumentException ex = Assert.Throws<QueryableException>(() =>
             filterBuilder.BuildPredicate<Produto>(new Dictionary<string, string> { ["soOrdenacao"] = "x" }));
 
         Assert.Contains("não é pesquisável", ex.Message);
@@ -151,7 +151,7 @@ public class AliasUsageTests
         config.ChamarFor(p => p.Nome).As("campoRestrito").FilterOnly();
         var sortBuilder = new SortBuilder(CriarProvider(config));
 
-        ArgumentException ex = Assert.Throws<ArgumentException>(() =>
+        ArgumentException ex = Assert.Throws<QueryableException>(() =>
             sortBuilder.ApplySort(CriarProdutos().AsQueryable(), "campoRestrito"));
 
         Assert.Contains("não encontrado", ex.Message);
@@ -216,7 +216,7 @@ public class AliasUsageTests
         config.ChamarForSort(p => p.NomeSocial ?? p.Nome).As("nomeExibicao");
         var filterBuilder = new FilterBuilder(CriarProvider(config));
 
-        ArgumentException ex = Assert.Throws<ArgumentException>(() =>
+        ArgumentException ex = Assert.Throws<QueryableException>(() =>
             filterBuilder.BuildPredicate<Produto>(new Dictionary<string, string> { ["nomeExibicao"] = "Alfa" }));
 
         Assert.Contains("não é pesquisável", ex.Message);
@@ -341,7 +341,7 @@ public class AliasUsageTests
         Assert.True(provider.GetPaths<Produto>(QueryableUsage.Filter).ContainsKey("ativo"));
 
         var sortBuilder = new SortBuilder(provider);
-        ArgumentException ex = Assert.Throws<ArgumentException>(() =>
+        ArgumentException ex = Assert.Throws<QueryableException>(() =>
             sortBuilder.ApplySort(CriarProdutos().AsQueryable(), "ativo"));
 
         Assert.Contains("não encontrado", ex.Message);
@@ -362,7 +362,7 @@ public class AliasUsageTests
         Assert.True(provider.GetPaths<Produto>(QueryableUsage.Sort).ContainsKey("preco"));
 
         var filterBuilder = new FilterBuilder(provider);
-        ArgumentException ex = Assert.Throws<ArgumentException>(() =>
+        ArgumentException ex = Assert.Throws<QueryableException>(() =>
             filterBuilder.BuildPredicate<Produto>(new Dictionary<string, string> { ["valor"] = "10" }));
 
         Assert.Contains("não é pesquisável", ex.Message);

@@ -1,10 +1,10 @@
 using Xunit;
 using Microsoft.Extensions.DependencyInjection;
-using Queryable.Builders;
-using Queryable.Configuration;
-using Queryable.Core;
-using Queryable.Extensions;
-using Queryable.Interfaces;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Configuration;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.Extensions;
+using Queryable.DynamicFilter.Interfaces;
 
 namespace Queryable.Tests;
 
@@ -92,7 +92,7 @@ public class ServiceCollectionExtensionsTests
         using ServiceProvider provider = services.BuildServiceProvider();
         IPropertyPathProvider pathProvider = provider.GetRequiredService<IPropertyPathProvider>();
 
-        IReadOnlyDictionary<string, List<System.Reflection.PropertyInfo>> caminhos = pathProvider.GetPaths<Categoria>();
+        IReadOnlyDictionary<string, IReadOnlyList<System.Reflection.PropertyInfo>> caminhos = pathProvider.GetPaths<Categoria>();
 
         Assert.True(caminhos.ContainsKey("apelido"));
     }

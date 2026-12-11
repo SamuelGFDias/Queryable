@@ -1,10 +1,10 @@
 using System.Linq.Expressions;
-using Queryable.Builders;
-using Queryable.Configuration;
-using Queryable.Core;
-using Queryable.EntityFrameworkCore.Interfaces;
-using Queryable.EntityFrameworkCore.Services;
-using Queryable.Extensions;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Configuration;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.EntityFrameworkCore.Interfaces;
+using Queryable.DynamicFilter.EntityFrameworkCore.Services;
+using Queryable.DynamicFilter.Extensions;
 using Xunit;
 
 namespace Queryable.EntityFrameworkCore.Tests;
@@ -105,7 +105,7 @@ public class AliasUsageEfTests : IClassFixture<SqliteInMemoryFixture>
     {
         var request = new RequestQuery { QueryFilter = "nomeexibicao=x" };
 
-        var ex = await Assert.ThrowsAsync<ArgumentException>(() =>
+        var ex = await Assert.ThrowsAsync<QueryableException>(() =>
             _service.ApplyFilterPaginatedAsync(Produtos, request, ProdutoDto_Projection()));
 
         Assert.Contains("não é pesquisável", ex.Message);
@@ -118,7 +118,7 @@ public class AliasUsageEfTests : IClassFixture<SqliteInMemoryFixture>
     {
         var request = new RequestQuery { Sort = "ativo" };
 
-        var ex = await Assert.ThrowsAsync<ArgumentException>(() =>
+        var ex = await Assert.ThrowsAsync<QueryableException>(() =>
             _service.ApplyFilterPaginatedAsync(Produtos, request, ProdutoDto_Projection()));
 
         Assert.Contains("não encontrado", ex.Message);
@@ -142,7 +142,7 @@ public class AliasUsageEfTests : IClassFixture<SqliteInMemoryFixture>
     {
         var request = new RequestQuery { QueryFilter = "preco__gt=100" };
 
-        var ex = await Assert.ThrowsAsync<ArgumentException>(() =>
+        var ex = await Assert.ThrowsAsync<QueryableException>(() =>
             _service.ApplyFilterPaginatedAsync(Produtos, request, ProdutoDto_Projection()));
 
         Assert.Contains("não é pesquisável", ex.Message);

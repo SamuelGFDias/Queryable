@@ -1,6 +1,6 @@
 using System.Reflection;
 
-namespace Queryable.Configuration;
+namespace Queryable.DynamicFilter.Configuration;
 
 /// <summary>
 /// Builder fluente devolvido por <see cref="QueryableConfiguration{TEntity}.For{TProperty}"/>,
@@ -19,13 +19,13 @@ namespace Queryable.Configuration;
 public sealed class QueryablePropertyBuilder<TEntity> where TEntity : class
 {
     private readonly QueryableConfiguration<TEntity> _configuracao;
-    private readonly List<PropertyInfo> _caminho;
+    private readonly IReadOnlyList<PropertyInfo> _caminho;
     private string _aliasAtual;
     private QueryableUsage _uso = QueryableUsage.All;
 
     internal QueryablePropertyBuilder(
         QueryableConfiguration<TEntity> configuracao,
-        List<PropertyInfo> caminho,
+        IReadOnlyList<PropertyInfo> caminho,
         string aliasPadrao)
     {
         _configuracao = configuracao;
@@ -59,7 +59,7 @@ public sealed class QueryablePropertyBuilder<TEntity> where TEntity : class
 
     /// <summary>
     /// Restringe este alias a filtro — ele não aparece no mapa consultado por <c>SortBuilder</c>
-    /// (<see cref="Queryable.Interfaces.IPropertyPathProvider.GetPaths{T}(QueryableUsage)"/> com
+    /// (<see cref="Queryable.DynamicFilter.Interfaces.IPropertyPathProvider.GetPaths{T}(QueryableUsage)"/> com
     /// <see cref="QueryableUsage.Sort"/>). Encadeável com <see cref="As"/> em qualquer ordem;
     /// chamar <see cref="SortOnly"/> depois substitui esta restrição (last-write-wins).
     /// </summary>
@@ -73,7 +73,7 @@ public sealed class QueryablePropertyBuilder<TEntity> where TEntity : class
 
     /// <summary>
     /// Restringe este alias a ordenação — ele não aparece no mapa consultado por
-    /// <c>FilterBuilder</c> (<see cref="Queryable.Interfaces.IPropertyPathProvider.GetPaths{T}(QueryableUsage)"/>
+    /// <c>FilterBuilder</c> (<see cref="Queryable.DynamicFilter.Interfaces.IPropertyPathProvider.GetPaths{T}(QueryableUsage)"/>
     /// com <see cref="QueryableUsage.Filter"/>). Encadeável com <see cref="As"/> em qualquer ordem;
     /// chamar <see cref="FilterOnly"/> depois substitui esta restrição (last-write-wins).
     /// </summary>

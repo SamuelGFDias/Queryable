@@ -1,9 +1,9 @@
 using global::Microsoft.Data.Sqlite;
 using global::Microsoft.EntityFrameworkCore;
 using global::Microsoft.Extensions.DependencyInjection;
-using Queryable.Core;
-using Queryable.EntityFrameworkCore.Extensions;
-using Queryable.EntityFrameworkCore.Interfaces;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.EntityFrameworkCore.Extensions;
+using Queryable.DynamicFilter.EntityFrameworkCore.Interfaces;
 using Xunit;
 
 namespace Queryable.EntityFrameworkCore.Tests;

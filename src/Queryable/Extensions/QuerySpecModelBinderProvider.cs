@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc.ModelBinding;
-using Queryable.Core;
+using Queryable.DynamicFilter.Core;
 
-namespace Queryable.Extensions;
+namespace Queryable.DynamicFilter.Extensions;
 
 public class QuerySpecModelBinderProvider : IModelBinderProvider
 {

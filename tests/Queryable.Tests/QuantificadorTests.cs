@@ -1,8 +1,8 @@
 using System.Text.Json;
-using Queryable.Builders;
-using Queryable.Configuration;
-using Queryable.Extensions;
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Configuration;
+using Queryable.DynamicFilter.Extensions;
+using Queryable.DynamicFilter.Filtering;
 using Xunit;
 
 namespace Queryable.Tests;
@@ -20,7 +20,7 @@ public class QuantificadorTests
 
     private static int[] Ids(FilterNode filtro, FilterBuilder? builder = null) =>
         Categorias().AsQueryable()
-                    .Where((builder ?? new FilterBuilder()).BuildPredicate<Categoria>(filtro))
+                    .Where((builder ?? new FilterBuilder(Exposicao.Tudo())).BuildPredicate<Categoria>(filtro))
                     .Select(c => c.Id).ToArray();
 
     private static int[] Ids(string expressao) => Ids(FilterExpressionParser.Parse(expressao));
@@ -105,18 +105,18 @@ public class QuantificadorTests
     [Fact]
     public void Compilador_CampoQueNaoEhColecao_ArgumentException()
     {
-        Assert.Throws<ArgumentException>(() => Ids(new FilterQuantifier("nome", FilterQuantifierKind.Any, null)));
+        Assert.Throws<QueryableException>(() => Ids(new FilterQuantifier("nome", FilterQuantifierKind.Any, null)));
     }
 
     [Fact]
     public void Compilador_CampoInternoResolvidoNoTipoDoItem_ComConfiguracaoDoItem()
     {
-        var registry = new QueryableConfigurationRegistry();
+        var registry = Exposicao.RegistryTudo();
         registry.Register(new ProdutoSomenteNome());
         var builder = new FilterBuilder(new ReflectionPropertyPathProvider(registry));
 
         // "ativo" foi escondido de Produto pela configuração: dentro do any também.
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<QueryableException>(() =>
             Ids(FilterExpressionParser.Parse("produtos any (ativo=true)"), builder));
         Assert.Equal([2], Ids(FilterExpressionParser.Parse("produtos any (nome=C)"), builder));
     }

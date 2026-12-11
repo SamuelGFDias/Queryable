@@ -1,8 +1,8 @@
 using System.Linq.Expressions;
-using Queryable.Builders;
-using Queryable.Core;
-using Queryable.EntityFrameworkCore.Interfaces;
-using Queryable.EntityFrameworkCore.Services;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.EntityFrameworkCore.Interfaces;
+using Queryable.DynamicFilter.EntityFrameworkCore.Services;
 using Xunit;
 
 namespace Queryable.EntityFrameworkCore.Tests;

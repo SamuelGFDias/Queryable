@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
-using Queryable.Builders;
-using Queryable.Configuration;
-using Queryable.Extensions;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Configuration;
+using Queryable.DynamicFilter.Extensions;
 using Xunit;
 
 namespace Queryable.Tests;
@@ -35,7 +35,7 @@ public class ColecaoTests
     {
         var config = new Harness<Categoria>();
         config.ChamarFor(c => c.Produtos.Count).As("qtd_produtos");
-        var registry = new QueryableConfigurationRegistry();
+        var registry = Exposicao.RegistryTudo();
         registry.Register(config);
         return new ReflectionPropertyPathProvider(registry);
     }
@@ -45,9 +45,9 @@ public class ColecaoTests
     [Fact]
     public void Filtro_EmPropriedadeDeColecao_LancaArgumentExceptionClara_NaoInvalidCast()
     {
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
 
-        var ex = Assert.Throws<ArgumentException>(() =>
+        var ex = Assert.Throws<QueryableException>(() =>
             builder.BuildPredicate<Categoria>(new Dictionary<string, string> { ["produtos"] = "x" }));
 
         Assert.Contains("'produtos' é uma coleção", ex.Message);
@@ -57,9 +57,9 @@ public class ColecaoTests
     [Fact]
     public void Filtro_In_EmPropriedadeDeColecao_LancaArgumentExceptionClara()
     {
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
 
-        var ex = Assert.Throws<ArgumentException>(() =>
+        var ex = Assert.Throws<QueryableException>(() =>
             builder.BuildPredicate<Categoria>(new Dictionary<string, string> { ["produtos__in"] = "a,b" }));
 
         Assert.Contains("'produtos' é uma coleção", ex.Message);
@@ -68,9 +68,9 @@ public class ColecaoTests
     [Fact]
     public void Filtro_EmColecaoAninhada_MensagemUsaOAliasCompleto()
     {
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
 
-        var ex = Assert.Throws<ArgumentException>(() =>
+        var ex = Assert.Throws<QueryableException>(() =>
             builder.BuildPredicate<Produto>(new Dictionary<string, string> { ["categoria.produtos"] = "x" }));
 
         Assert.Contains("'categoria.produtos' é uma coleção", ex.Message);
@@ -80,9 +80,9 @@ public class ColecaoTests
     [Fact]
     public void Ordenacao_EmPropriedadeDeColecao_LancaArgumentExceptionClara()
     {
-        var builder = new SortBuilder();
+        var builder = new SortBuilder(Exposicao.Tudo());
 
-        var ex = Assert.Throws<ArgumentException>(() =>
+        var ex = Assert.Throws<QueryableException>(() =>
             builder.ApplySort(CriarCategorias().AsQueryable(), "produtos"));
 
         Assert.Contains("'produtos' é uma coleção", ex.Message);

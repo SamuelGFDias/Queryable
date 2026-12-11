@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
-using Queryable.Configuration;
-using Queryable.Interfaces;
+using Queryable.DynamicFilter.Configuration;
+using Queryable.DynamicFilter.Interfaces;
 
-namespace Queryable.Extensions;
+namespace Queryable.DynamicFilter.Extensions;
 
 /// <summary>
 /// Implementação padrão de <see cref="IPropertyPathProvider"/>. Constrói o mapa de caminhos por
@@ -37,7 +37,7 @@ namespace Queryable.Extensions;
 /// </remarks>
 public sealed class ReflectionPropertyPathProvider : IPropertyPathProvider
 {
-    private readonly ConcurrentDictionary<(Type Type, QueryableUsage Usage), IReadOnlyDictionary<string, List<PropertyInfo>>> _cache = new();
+    private readonly ConcurrentDictionary<(Type Type, QueryableUsage Usage), IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>>> _cache = new();
     private readonly ConcurrentDictionary<Type, IReadOnlyDictionary<string, LambdaExpression>> _sortExpressionsCache = new();
     private readonly QueryableConfigurationRegistry? _registry;
 
@@ -57,20 +57,20 @@ public sealed class ReflectionPropertyPathProvider : IPropertyPathProvider
     }
 
     /// <inheritdoc />
-    public IReadOnlyDictionary<string, List<PropertyInfo>> GetPaths<T>() =>
+    public IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> GetPaths<T>() =>
         GetPaths<T>(QueryableUsage.All);
 
     /// <inheritdoc />
-    public IReadOnlyDictionary<string, List<PropertyInfo>> GetPaths<T>(QueryableUsage usage) =>
+    public IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> GetPaths<T>(QueryableUsage usage) =>
         _cache.GetOrAdd((typeof(T), usage), key => BuildFinalMap<T>(key.Usage));
 
     /// <inheritdoc />
-    public IReadOnlyDictionary<string, List<PropertyInfo>> GetPathsForType(Type type, QueryableUsage usage)
+    public IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> GetPathsForType(Type type, QueryableUsage usage)
     {
         ArgumentNullException.ThrowIfNull(type);
 
         return _cache.GetOrAdd((type, usage), key =>
-            (IReadOnlyDictionary<string, List<PropertyInfo>>)BuildFinalMapMethod
+            (IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>>)BuildFinalMapMethod
                 .MakeGenericMethod(key.Type)
                 .Invoke(this, [key.Usage])!);
     }
@@ -84,11 +84,22 @@ public sealed class ReflectionPropertyPathProvider : IPropertyPathProvider
     public IReadOnlyDictionary<string, LambdaExpression> GetSortExpressions<T>() =>
         _sortExpressionsCache.GetOrAdd(typeof(T), _ => BuildSortExpressions<T>());
 
-    private IReadOnlyDictionary<string, List<PropertyInfo>> BuildFinalMap<T>(QueryableUsage usage)
+    private IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> BuildFinalMap<T>(QueryableUsage usage)
     {
-        Dictionary<string, List<PropertyInfo>> automatico = PathExtension.BuildPropertyPaths<T>();
+        Dictionary<string, IReadOnlyList<PropertyInfo>> automatico = PathExtension.BuildPropertyPaths<T>();
 
         QueryableTypeConfiguration? config = _registry?.GetConfiguration(typeof(T));
+
+        // Exposição segura por padrão (11.0): sem ExposeAll()/Expose(All) no tipo ou no registry, o
+        // mapa automático fica só com os escalares da raiz. Navegações e coleções só entram por For(...).
+        QueryableExposure exposicao = config?.Exposure ?? _registry?.DefaultExposure ?? QueryableExposure.RootScalars;
+        if (exposicao == QueryableExposure.RootScalars)
+        {
+            foreach (string alias in automatico.Where(par => par.Value.Count != 1 || !PathExtension.IsScalarType(par.Value[0].PropertyType))
+                         .Select(par => par.Key).ToList())
+                automatico.Remove(alias);
+        }
+
         if (config is null)
             return automatico;
 
@@ -98,7 +109,7 @@ public sealed class ReflectionPropertyPathProvider : IPropertyPathProvider
         // por reflexão são sempre QueryableUsage.All, então já sobrevivem aos dois usos sem
         // filtragem adicional. Com usage == All, só aliases configurados como All entram — um
         // alias FilterOnly/SortOnly nunca aparece no mapa "All" (ver QueryableUsage).
-        IEnumerable<KeyValuePair<string, (List<PropertyInfo> Caminho, QueryableUsage Uso)>> aliasesParaUso =
+        IEnumerable<KeyValuePair<string, (IReadOnlyList<PropertyInfo> Caminho, QueryableUsage Uso)>> aliasesParaUso =
             config.MappedAliases.Where(par => (par.Value.Uso & usage) == usage);
 
         // Todo alias cujo Uso NÃO contém `usage` (ex.: For(p => p.Preco).SortOnly() ao montar o
@@ -112,7 +123,7 @@ public sealed class ReflectionPropertyPathProvider : IPropertyPathProvider
         // [Queryable("...")]) que aponta para o mesmo caminho. Isso vale também para usage == All:
         // com esta correção, o caminho automático de um alias FilterOnly/SortOnly também sai do
         // mapa "All", e não só o próprio alias configurado.
-        List<List<PropertyInfo>> caminhosForaDoUso = config.MappedAliases
+        List<IReadOnlyList<PropertyInfo>> caminhosForaDoUso = config.MappedAliases
             .Where(par => (par.Value.Uso & usage) != usage)
             .Select(par => par.Value.Caminho)
             .ToList();
@@ -121,14 +132,14 @@ public sealed class ReflectionPropertyPathProvider : IPropertyPathProvider
 
         if (config.OnlyMapped)
         {
-            var somenteMapeado = new Dictionary<string, List<PropertyInfo>>(StringComparer.OrdinalIgnoreCase);
-            foreach ((string alias, (List<PropertyInfo> caminho, _)) in aliasesParaUso)
+            var somenteMapeado = new Dictionary<string, IReadOnlyList<PropertyInfo>>(StringComparer.OrdinalIgnoreCase);
+            foreach ((string alias, (IReadOnlyList<PropertyInfo> caminho, _)) in aliasesParaUso)
                 somenteMapeado[alias] = caminho;
 
             return somenteMapeado;
         }
 
-        foreach ((string alias, (List<PropertyInfo> caminho, _)) in aliasesParaUso)
+        foreach ((string alias, (IReadOnlyList<PropertyInfo> caminho, _)) in aliasesParaUso)
             automatico[alias] = caminho;
 
         return automatico;
@@ -147,12 +158,12 @@ public sealed class ReflectionPropertyPathProvider : IPropertyPathProvider
     /// Remove do mapa automático qualquer entrada cujo caminho corresponda estruturalmente a um
     /// dos caminhos marcados via <c>Ignore(...)</c>. A comparação é pelo caminho de
     /// <see cref="PropertyInfo"/> (declarante + nome de cada segmento), não pelo texto do alias,
-    /// porque o alias automático pode vir de <see cref="Queryable.Attributes.QueryableAttribute"/>
+    /// porque o alias automático pode vir de <see cref="Queryable.DynamicFilter.Attributes.QueryableAttribute"/>
     /// e não coincidir com o nome literal da propriedade usada em <c>Ignore</c>.
     /// </summary>
     private static void RemoverCaminhosIgnorados(
-        Dictionary<string, List<PropertyInfo>> automatico,
-        IReadOnlyList<List<PropertyInfo>> caminhosIgnorados)
+        Dictionary<string, IReadOnlyList<PropertyInfo>> automatico,
+        IReadOnlyList<IReadOnlyList<PropertyInfo>> caminhosIgnorados)
     {
         if (caminhosIgnorados.Count == 0)
             return;
@@ -166,7 +177,7 @@ public sealed class ReflectionPropertyPathProvider : IPropertyPathProvider
             automatico.Remove(chave);
     }
 
-    private static bool CaminhoEquivalente(List<PropertyInfo> a, List<PropertyInfo> b)
+    private static bool CaminhoEquivalente(IReadOnlyList<PropertyInfo> a, IReadOnlyList<PropertyInfo> b)
     {
         if (a.Count != b.Count)
             return false;

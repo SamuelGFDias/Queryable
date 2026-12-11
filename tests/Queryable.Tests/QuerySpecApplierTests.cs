@@ -1,7 +1,7 @@
 using Xunit;
-using Queryable.Builders;
-using Queryable.Core;
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.Filtering;
 
 namespace Queryable.Tests;
 
@@ -47,7 +47,7 @@ public class QuerySpecApplierTests
         }
     ];
 
-    private static QuerySpecApplier CriarApplier() => new(new FilterBuilder(), new SortBuilder());
+    private static QuerySpecApplier CriarApplier() => new(new FilterBuilder(Exposicao.Tudo()), new SortBuilder(Exposicao.Tudo()));
 
     [Fact]
     public void Apply_FilterPreenchido_PermiteOrReal()

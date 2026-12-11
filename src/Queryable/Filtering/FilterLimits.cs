@@ -1,4 +1,4 @@
-namespace Queryable.Filtering;
+namespace Queryable.DynamicFilter.Filtering;
 
 /// <summary>
 /// Tetos de segurança aplicados a uma requisição vinda de cliente externo — sobretudo à árvore de
@@ -20,7 +20,7 @@ namespace Queryable.Filtering;
 /// <para>
 /// Todas as propriedades são mutáveis e têm os defaults propostos na seção 7. Registre uma
 /// instância customizada via
-/// <see cref="Queryable.Extensions.ServiceCollectionExtensions.AddQueryableDynamicFilter(Microsoft.Extensions.DependencyInjection.IServiceCollection,Action{FilterLimits})"/>
+/// <see cref="Queryable.DynamicFilter.Extensions.ServiceCollectionExtensions.AddQueryableDynamicFilter(Microsoft.Extensions.DependencyInjection.IServiceCollection,Action{FilterLimits})"/>
 /// para sobrescrever os defaults por aplicação.
 /// </para>
 /// </remarks>
@@ -105,7 +105,7 @@ public sealed class FilterLimits
     /// (<see cref="FilterNodeJsonConverter"/>) valida contra estes defaults <b>a menos que</b> a
     /// aplicação registre um conversor construído com os limites configurados nas
     /// <see cref="System.Text.Json.JsonSerializerOptions"/> — ver
-    /// <see cref="Queryable.Extensions.JsonSerializerOptionsExtensions.AddQueryableFilterLimits"/>.
+    /// <see cref="Queryable.DynamicFilter.Extensions.JsonSerializerOptionsExtensions.AddQueryableFilterLimits"/>.
     /// </remarks>
     public static FilterLimits Default { get; } = new();
 }

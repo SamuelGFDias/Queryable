@@ -1,5 +1,5 @@
 using System.Linq.Expressions;
-using Queryable.Core;
+using Queryable.DynamicFilter.Core;
 
 namespace Queryable.EntityFrameworkCore.Tests;
 

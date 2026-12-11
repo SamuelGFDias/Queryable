@@ -1,5 +1,5 @@
 using Xunit;
-using Queryable.Builders;
+using Queryable.DynamicFilter.Builders;
 
 namespace Queryable.Tests;
 
@@ -58,7 +58,7 @@ public class FilterBuilderTests
 
     private static List<Produto> Filtrar(IDictionary<string, string> filtros)
     {
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var predicate = builder.BuildPredicate<Produto>(filtros);
         return CriarProdutos().AsQueryable().Where(predicate).ToList();
     }
@@ -122,7 +122,7 @@ public class FilterBuilderTests
             new() { Nome = "DezEMeio", Preco = 10.5m }
         };
 
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var predicate = builder.BuildPredicate<Produto>(new Dictionary<string, string> { ["valor"] = "10.50" });
         List<Produto> resultado = produtos.AsQueryable().Where(predicate).ToList();
 
@@ -142,7 +142,7 @@ public class FilterBuilderTests
             new() { Nome = "C", Preco = 25.99m }
         };
 
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var predicate = builder.BuildPredicate<Produto>(new Dictionary<string, string> { [chave] = valor });
         List<Produto> resultado = produtos.AsQueryable().Where(predicate).ToList();
 
@@ -158,7 +158,7 @@ public class FilterBuilderTests
             new() { Nome = "Pesado", Peso = 1050.0 }
         };
 
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var predicate = builder.BuildPredicate<Produto>(new Dictionary<string, string> { ["peso"] = "1.50" });
         List<Produto> resultado = produtos.AsQueryable().Where(predicate).ToList();
 
@@ -176,7 +176,7 @@ public class FilterBuilderTests
             new() { Nome = "C", Preco = 1050m }
         };
 
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var predicate = builder.BuildPredicate<Produto>(new Dictionary<string, string> { ["valor__in"] = "10.5,20.25" });
         List<Produto> resultado = produtos.AsQueryable().Where(predicate).ToList();
 
@@ -209,10 +209,12 @@ public class FilterBuilderTests
     }
 
     [Fact]
-    public void Contains_LancaNotSupported_QuandoPropriedadeNaoEhString()
+    public void Contains_LancaOperatorNotSupported_QuandoPropriedadeNaoEhString()
     {
-        Assert.Throws<NotSupportedException>(() =>
+        QueryableException ex = Assert.Throws<QueryableException>(() =>
             Filtrar(new Dictionary<string, string> { ["valor__contains"] = "10" }));
+        Assert.Equal(QueryableErrorCodes.OperatorNotSupported, ex.ErrorCode);
+        Assert.Equal("valor", ex.Field);
     }
 
     // ----- in -----
@@ -286,7 +288,7 @@ public class FilterBuilderTests
     [Fact]
     public void In_ComListaVazia_LancaArgumentException()
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<QueryableException>(() =>
             Filtrar(new Dictionary<string, string> { ["nome__in"] = ",, ," }));
     }
 
@@ -306,7 +308,7 @@ public class FilterBuilderTests
     [Fact]
     public void CampoDesconhecido_LancaArgumentException_ComNomeDoCampoNaMensagem()
     {
-        ArgumentException ex = Assert.Throws<ArgumentException>(() =>
+        ArgumentException ex = Assert.Throws<QueryableException>(() =>
             Filtrar(new Dictionary<string, string> { ["campoinexistente"] = "x" }));
 
         Assert.Contains("campoinexistente", ex.Message);
@@ -373,7 +375,7 @@ public class FilterBuilderTests
     [Fact]
     public void FiltroPeloNomeOriginal_Preco_LancaArgumentException()
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<QueryableException>(() =>
             Filtrar(new Dictionary<string, string> { ["preco"] = "10" }));
     }
 

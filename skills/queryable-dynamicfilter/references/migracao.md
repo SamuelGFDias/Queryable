@@ -1,12 +1,13 @@
 # Migração entre versões do Queryable.DynamicFilter
 
-Mudanças de `10.1.0` até `10.13.0`, levantadas do código e das tags do repositório
+Mudanças de `10.1.0` até `11.0.0`, levantadas do código e das tags do repositório
 (<https://github.com/SamuelGFDias/Queryable/tags>). `Queryable.DynamicFilter` e
 `Queryable.DynamicFilter.EntityFrameworkCore` saem sempre juntos, com a mesma versão: atualize os
 dois para o mesmo número.
 
-Nenhuma versão desta faixa remove membro público nem quebra compilação de código que usava a API
-documentada. O que muda é **comportamento**, em geral do lado de quem chama a API HTTP. Por isso,
+Nenhuma versão 10.x remove membro público nem quebra compilação de código que usava a API
+documentada. A **11.0.0** é a exceção: é uma major com quebras de compilação e de comportamento,
+descritas na última seção. O que muda é **comportamento**, em geral do lado de quem chama a API HTTP. Por isso,
 para cada versão entre a de origem (exclusive) e a de destino (inclusive):
 
 1. leia a seção;
@@ -34,6 +35,7 @@ no código do projeto; **[aditivo]** recurso novo, opcional.
 | 10.11.0 | Coleção em filtro/ordenação dá `ArgumentException` clara; `.Count` via fluente | [código] tratamento de erro |
 | 10.12.0 | `FilterOnly()`/`SortOnly()`/`ForSort()`; enum numérico fora do enum rejeitado | **[HTTP]** enum inválido vira erro |
 | 10.13.0 | Valores como parâmetro SQL; erro de conversão vira `ArgumentException`; `HasNext` com `SkipTotalCount`; `MaxSortFields`; `QuerySpec<T>` no `IPagedQueryService`; 7 operadores novos; `any`/`all`; `DefaultSort`; Minimal API; código de erro; paginação por cursor | **[HTTP]** valor inválido vira 400, `sort` com mais de 10 campos rejeitado, chaves `after` e operadores novos reservados |
+| 11.0.0 | Namespace `Queryable.DynamicFilter`; só escalares da raiz expostos por padrão; `QueryableException`; `PagedResult` imutável e `TotalCount` long; ASP.NET Core integrado | **[código]** quebra compilação; **[HTTP]** navegações deixam de ser filtráveis sem `For` |
 
 ---
 
@@ -303,6 +305,86 @@ próprios continua compilando (implementação padrão lança `NotSupportedExcep
 **Trimming/AOT** — continua não suportado; agora documentado no README.
 
 ---
+
+## 10.13.0 → 11.0.0
+
+Major com quebras. Faça na ordem: compilar, depois revisar o que muda para o cliente HTTP.
+
+**Namespace e assembly renomeados** **[código]**
+O namespace raiz passou de `Queryable` para `Queryable.DynamicFilter`, e os assemblies agora se
+chamam como os pacotes (`Queryable.DynamicFilter.dll`, `Queryable.DynamicFilter.EntityFrameworkCore.dll`).
+Os IDs dos pacotes não mudaram.
+
+- Troque `using Queryable.Core;` por `using Queryable.DynamicFilter.Core;` (o mesmo para
+  `Builders`, `Configuration`, `Extensions`, `Filtering`, `Interfaces`, `Attributes` e
+  `EntityFrameworkCore.*`) e `using Queryable;` por `using Queryable.DynamicFilter;`.
+  Busca: `grep -rn "using Queryable\b\|using Queryable\." --include=*.cs`.
+
+**Só os escalares da raiz são expostos por padrão** **[HTTP]** **[código]**
+Sem configuração, só propriedades escalares declaradas no próprio tipo (números, texto, datas,
+`bool`, `Guid`, enums e anuláveis) são filtráveis/ordenáveis. Navegações (`categoria.nome`) e
+coleções (`produtos`, inclusive em `any`/`all`) passam a dar `field_not_filterable` /
+`field_not_sortable`.
+
+- Levante quais chaves com ponto o frontend usa (`grep` por `\.\w+__` ou `\.\w+=` nas chamadas,
+  Swagger, coleções do Postman) e quais filtros usam `any`/`all`.
+- Para cada navegação usada, exponha o caminho: `For(p => p.Categoria.Nome)` (mantém o alias
+  `categoria.nome`) ou `For(p => p.Categoria.Nome).As("categoria")`. Para coleções em `any`/`all`:
+  `For(c => c.Produtos)`.
+- Para manter o comportamento antigo de uma vez: `ExposeAll()` na configuração do tipo, ou
+  `services.AddQueryableDefaultExposure(QueryableExposure.All)` na aplicação inteira. É o caminho
+  mais rápido para migrar, mas devolve a superfície de exposição da 10.x; prefira `For(...)`.
+
+**Todo erro de entrada é `QueryableException`** **[código]**
+Campo, valor, `QueryFilter`, página, cursor e operador incompatível agora lançam
+`QueryableException` (deriva de `ArgumentException`, então `catch (ArgumentException)` continua
+pegando). Mudam:
+- comparação de tipo exata (`ex.GetType() == typeof(ArgumentException)`,
+  `Assert.Throws<ArgumentException>` em testes) — troque por `QueryableException`;
+- operador de texto em campo não texto (`contains` num número) e `isnull` em campo não anulável
+  eram `NotSupportedException`; agora são `QueryableException` com código
+  `operator_not_supported`. Busque `catch (NotSupportedException`.
+
+**Erros como 400 sem código próprio** [aditivo, recomendado]
+`services.AddQueryableProblemDetails()` + `app.UseExceptionHandler()` responde `400` com
+`ProblemDetails`, `errorCode` e `field`. Substitui o handler manual da 10.13.0 (busque
+`GetQueryableErrorCode` no `Program.cs`).
+
+**Minimal API: `BindAsync` lança `BadHttpRequestException`** **[código]**
+Erro de sintaxe/limite no binding não devolve mais `null` nem preenche
+`HttpContext.Items["Queryable.BindError"]` (a constante `QuerySpec<T>.BindErrorKey` foi removida).
+Lança `BadHttpRequestException` (400) com a `QueryableException` em `InnerException`; o
+`AddQueryableProblemDetails()` já trata. Busque `BindErrorKey`.
+
+**`PagedResult<T>` e `PageMeta` imutáveis; `TotalCount` long** **[código]**
+Viraram `record` com `init`. `Items` é `IReadOnlyList<T>` e `TotalCount`/`TotalPages` são `long`.
+O JSON não muda. Busque:
+- `.Items.Add(` / `.Items =` / `.Meta.` com atribuição — use `with` ou monte de novo;
+- `int total = result.Meta.TotalCount` — passe para `long`;
+- `ToPagedResult(` com `List<T>` funciona (aceita `IReadOnlyList<T>`), mas o total agora é `long`.
+
+**Limites: Options pattern e JSON automático** [aditivo] **[código, recomendado]**
+`FilterLimits` passa a ser configurado como opções (`Configure<FilterLimits>(...)`, inclusive de
+`IConfiguration`), em qualquer ordem: a armadilha de chamar `AddQueryableDynamicFilter(limits => ...)`
+depois de `AddQueryableDynamicFilterEfCore()` acabou. Os limites chegam sozinhos às `JsonOptions` do
+MVC e do Minimal API: remova os blocos `AddOptions<JsonOptions>().Configure<FilterLimits>(... AddQueryableFilterLimits ...)`
+(continuam funcionando, só ficaram redundantes).
+
+**Dependência de ASP.NET Core** **[código]**
+O núcleo passou a referenciar o framework `Microsoft.AspNetCore.App` no lugar do pacote
+`Microsoft.AspNetCore.Mvc.Abstractions` 2.x. Projetos que usavam o núcleo fora de um app ASP.NET
+Core (biblioteca de classes, console) passam a precisar do framework compartilhado do ASP.NET Core
+instalado.
+
+**Para quem implementa as interfaces** **[código]**
+Os membros que tinham implementação padrão lançando `NotSupportedException` agora são obrigatórios:
+`IFilterBuilder.BuildPredicate<T>(FilterNode)` e `BuildPredicate<T>(IDictionary, FilterNode?)`,
+`ISortBuilder.ResolveSortKeys<T>`, `IPropertyPathProvider.GetPaths<T>(QueryableUsage)` e, em
+`IPagedQueryService`, as sobrecargas com `QuerySpec<TEntity>` e `ApplyFilterKeysetAsync`.
+`IPropertyPathProvider.GetPaths<T>()` virou o opcional (delega para `GetPaths<T>(QueryableUsage.All)`).
+Os caminhos passaram de `List<PropertyInfo>` para `IReadOnlyList<PropertyInfo>`
+(`IPropertyPathProvider`, `PathExtension.BuildPropertyPaths<T>`). Quem só usa as implementações da
+biblioteca não é afetado.
 
 ## Depois de migrar
 

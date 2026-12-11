@@ -1,4 +1,4 @@
-namespace Queryable.Filtering;
+namespace Queryable.DynamicFilter.Filtering;
 
 /// <summary>
 /// Percorre uma árvore <see cref="FilterNode"/> já montada e verifica os tetos de
@@ -143,7 +143,7 @@ public static class FilterLimitValidator
     /// <summary>
     /// Conta os itens da lista CSV de uma <see cref="FilterCondition"/> com
     /// <c>Operator == "in"</c> (comparação exata, mesmo critério usado pelo compilador em
-    /// <c>Queryable.Builders.FilterBuilder</c> para reconhecer o operador) e valida contra
+    /// <c>Queryable.DynamicFilter.Builders.FilterBuilder</c> para reconhecer o operador) e valida contra
     /// <see cref="FilterLimits.MaxInItems"/>.
     /// </summary>
     private static void ValidateInItems(FilterCondition condition, FilterLimits limits)

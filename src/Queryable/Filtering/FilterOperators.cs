@@ -1,8 +1,8 @@
-namespace Queryable.Filtering;
+namespace Queryable.DynamicFilter.Filtering;
 
 /// <summary>
 /// Fonte única dos operadores de filtro suportados (chave <c>campo__operador=valor</c>),
-/// compartilhada pela query string legada (<see cref="Queryable.Builders.FilterBuilder"/>) e
+/// compartilhada pela query string legada (<see cref="Queryable.DynamicFilter.Builders.FilterBuilder"/>) e
 /// pela mini-linguagem textual de filtros compostos (<see cref="FilterExpressionParser"/>).
 /// Qualquer operador novo entra aqui — e só aqui; os dois consumidores nunca devem manter cópia
 /// local da lista, sob pena de divergência silenciosa entre a query string e a mini-linguagem.

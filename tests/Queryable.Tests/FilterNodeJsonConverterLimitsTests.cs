@@ -1,6 +1,6 @@
 using System.Text.Json;
-using Queryable.Extensions;
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Extensions;
+using Queryable.DynamicFilter.Filtering;
 using Xunit;
 
 namespace Queryable.Tests;

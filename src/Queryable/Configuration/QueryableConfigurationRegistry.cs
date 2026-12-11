@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Reflection;
 
-namespace Queryable.Configuration;
+namespace Queryable.DynamicFilter.Configuration;
 
 /// <summary>
 /// Guarda, por <see cref="Type"/> de entidade, o resultado de uma <see cref="QueryableConfiguration{TEntity}"/>
@@ -16,6 +16,13 @@ namespace Queryable.Configuration;
 public sealed class QueryableConfigurationRegistry
 {
     private readonly ConcurrentDictionary<Type, QueryableTypeConfiguration> _configuracoes = new();
+
+    /// <summary>
+    /// O que fica endereçável sem <c>For(...)</c> nos tipos que não definem a própria exposição
+    /// (<c>ExposeAll()</c>/<c>Expose(...)</c>). Padrão: <see cref="QueryableExposure.RootScalars"/>.
+    /// Ajuste na inicialização, antes da primeira consulta: o mapa de cada tipo é cacheado.
+    /// </summary>
+    public QueryableExposure DefaultExposure { get; set; } = QueryableExposure.RootScalars;
 
     /// <summary>
     /// Registra uma instância de <see cref="QueryableConfiguration{TEntity}"/> já construída

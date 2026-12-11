@@ -1,12 +1,12 @@
 using System.Linq.Expressions;
 using global::Microsoft.EntityFrameworkCore;
-using Queryable.Core;
-using Queryable.EntityFrameworkCore.Interfaces;
-using Queryable.Extensions;
-using Queryable.Filtering;
-using Queryable.Interfaces;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.EntityFrameworkCore.Interfaces;
+using Queryable.DynamicFilter.Extensions;
+using Queryable.DynamicFilter.Filtering;
+using Queryable.DynamicFilter.Interfaces;
 
-namespace Queryable.EntityFrameworkCore.Services;
+namespace Queryable.DynamicFilter.EntityFrameworkCore.Services;
 
 /// <summary>
 /// Implementação padrão de <see cref="IPagedQueryService"/>, baseada em
@@ -61,7 +61,7 @@ public class PagedQueryService : IPagedQueryService
             throw new InvalidOperationException(
                 "Paginação por cursor exige ISortBuilder: use o construtor PagedQueryService(IQuerySpecApplier, ISortBuilder, FilterLimits?) ou resolva o serviço pelo DI.");
 
-        IReadOnlyList<Queryable.Configuration.SortKey> keys = _sortBuilder.ResolveSortKeys<TEntity>(spec.Sort);
+        IReadOnlyList<Queryable.DynamicFilter.Configuration.SortKey> keys = _sortBuilder.ResolveSortKeys<TEntity>(spec.Sort);
 
         IQueryable<TEntity> filtered = querySpecApplier.Apply(query.AsNoTracking(), spec);
         if (afterSpec is not null)
@@ -180,7 +180,7 @@ public class PagedQueryService : IPagedQueryService
             return pagePlusOne.ToPagedResultWithoutCount(spec.Page, spec.PageSize);
         }
 
-        int totalCount = await filtered.CountAsync(ct);
+        long totalCount = await filtered.LongCountAsync(ct);
 
         List<TDto> items = await querySpecApplier.ApplyPaged(filtered, spec)
             .Select(projection)

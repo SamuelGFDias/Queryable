@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
-using Queryable.Configuration;
-using Queryable.Core;
+using Queryable.DynamicFilter.Configuration;
+using Queryable.DynamicFilter.Core;
 
 namespace Queryable.Sample.Api;
 

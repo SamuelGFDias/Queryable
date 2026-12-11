@@ -1,12 +1,12 @@
 ﻿using System.Globalization;
 using System.Linq.Expressions;
 using System.Reflection;
-using Queryable.Configuration;
-using Queryable.Extensions;
-using Queryable.Filtering;
-using Queryable.Interfaces;
+using Queryable.DynamicFilter.Configuration;
+using Queryable.DynamicFilter.Extensions;
+using Queryable.DynamicFilter.Filtering;
+using Queryable.DynamicFilter.Interfaces;
 
-namespace Queryable.Builders
+namespace Queryable.DynamicFilter.Builders
 {
     public class FilterBuilder : IFilterBuilder
     {
@@ -32,7 +32,7 @@ namespace Queryable.Builders
             ParameterExpression parameter = Expression.Parameter(typeof(T), "x");
 
             // Mapeia alias para cadeia de propriedades (path)
-            IReadOnlyDictionary<string, List<PropertyInfo>> properties = _pathProvider.GetPaths<T>(QueryableUsage.Filter);
+            IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> properties = _pathProvider.GetPaths<T>(QueryableUsage.Filter);
 
             FilterNode tree = ToFilterTree(queryParams);
             Expression body = Compile(tree, parameter, properties);
@@ -45,7 +45,7 @@ namespace Queryable.Builders
             ArgumentNullException.ThrowIfNull(filter);
 
             ParameterExpression parameter = Expression.Parameter(typeof(T), "x");
-            IReadOnlyDictionary<string, List<PropertyInfo>> properties = _pathProvider.GetPaths<T>(QueryableUsage.Filter);
+            IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> properties = _pathProvider.GetPaths<T>(QueryableUsage.Filter);
 
             Expression body = Compile(filter, parameter, properties);
 
@@ -69,7 +69,7 @@ namespace Queryable.Builders
                 return BuildPredicate<T>(queryParams);
 
             ParameterExpression parameter = Expression.Parameter(typeof(T), "x");
-            IReadOnlyDictionary<string, List<PropertyInfo>> properties = _pathProvider.GetPaths<T>(QueryableUsage.Filter);
+            IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> properties = _pathProvider.GetPaths<T>(QueryableUsage.Filter);
 
             FilterNode tree = new FilterGroup(FilterLogic.And, [ToFilterTree(queryParams), filter]);
             Expression body = Compile(tree, parameter, properties);
@@ -105,7 +105,7 @@ namespace Queryable.Builders
         private Expression Compile(
             FilterNode node,
             ParameterExpression parameter,
-            IReadOnlyDictionary<string, List<PropertyInfo>> properties)
+            IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> properties)
         {
             switch (node)
             {
@@ -151,10 +151,10 @@ namespace Queryable.Builders
         private Expression CompileQuantifier(
             FilterQuantifier quantifier,
             ParameterExpression parameter,
-            IReadOnlyDictionary<string, List<PropertyInfo>> properties)
+            IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> properties)
         {
             string field = quantifier.Collection;
-            if (!properties.TryGetValue(field, out List<PropertyInfo>? path))
+            if (!properties.TryGetValue(field, out IReadOnlyList<PropertyInfo>? path))
                 throw QueryableErrors.Create(QueryableErrorCodes.FieldNotFilterable, $"Campo '{field}' não é pesquisável.", field);
 
             Type collectionType = path[^1].PropertyType;
@@ -177,7 +177,7 @@ namespace Queryable.Builders
             if (quantifier.Inner is null)
                 return Expression.Call(EnumerableAny.MakeGenericMethod(itemType), collection);
 
-            IReadOnlyDictionary<string, List<PropertyInfo>> itemProperties =
+            IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> itemProperties =
                 _pathProvider.GetPathsForType(itemType, QueryableUsage.Filter);
             Expression body = Compile(quantifier.Inner, item, itemProperties);
 
@@ -208,9 +208,9 @@ namespace Queryable.Builders
         private static Expression CompileCondition(
             FilterCondition condition,
             ParameterExpression parameter,
-            IReadOnlyDictionary<string, List<PropertyInfo>> properties)
+            IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> properties)
         {
-            if (!properties.TryGetValue(condition.Field, out List<PropertyInfo>? path))
+            if (!properties.TryGetValue(condition.Field, out IReadOnlyList<PropertyInfo>? path))
                 throw QueryableErrors.Create(QueryableErrorCodes.FieldNotFilterable, $"Campo '{condition.Field}' não é pesquisável.", condition.Field);
 
             // Coleções ficam no mapa (PathExtension não desce nelas, mas registra a propriedade),
@@ -226,7 +226,7 @@ namespace Queryable.Builders
                 Expression.Property);
 
             // Propriedade alvo para conversão e tipo
-            PropertyInfo targetProp = path.Last();
+            PropertyInfo targetProp = path[^1];
             string value = condition.Value;
 
             string field = condition.Field;
@@ -257,7 +257,10 @@ namespace Queryable.Builders
                     => ParseBool(value, field)
                         ? Expression.Equal(member, Expression.Constant(null, targetProp.PropertyType))
                         : Expression.NotEqual(member, Expression.Constant(null, targetProp.PropertyType)),
-                _    => throw new NotSupportedException($"Operador '{condition.Operator}' não suportado para {targetProp.Name}")
+                _    => throw QueryableErrors.Create(
+                    QueryableErrorCodes.OperatorNotSupported,
+                    $"Operador '{condition.Operator}' não suportado para o campo '{condition.Field}' (tipo {targetProp.PropertyType.Name}).",
+                    condition.Field)
             };
         }
 

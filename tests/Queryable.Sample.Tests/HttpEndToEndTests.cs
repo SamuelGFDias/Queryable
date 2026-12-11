@@ -62,6 +62,9 @@ public class HttpEndToEndTests(WebApplicationFactory<Program> factory) : IClassF
     [InlineData("/api/produtos?sort=inexistente", "field_not_sortable")]
     [InlineData("/min/produtos?preco=abc", "invalid_value")]
     [InlineData("/min/produtos?page=2147483647&pageSize=100", "page_out_of_range")]
+    [InlineData("/min/produtos?filter=nome%3D(", "filter_syntax")]
+    [InlineData("/min/produtos?pageSize=101", "limit_exceeded")]
+    [InlineData("/min/produtos?categoria.nome=Perifericos", "field_not_filterable")]
     public async Task ErroDeEntrada_Vira400_ComErrorCode(string url, string errorCode)
     {
         HttpResponseMessage response = await _client.GetAsync(url, TestContext.Current.CancellationToken);

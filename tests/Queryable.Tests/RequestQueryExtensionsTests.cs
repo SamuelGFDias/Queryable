@@ -1,7 +1,7 @@
 using Xunit;
-using Queryable.Core;
-using Queryable.Extensions;
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.Extensions;
+using Queryable.DynamicFilter.Filtering;
 
 namespace Queryable.Tests;
 
@@ -100,7 +100,7 @@ public class RequestQueryExtensionsTests
     {
         var request = new RequestQuery { QueryFilter = "nomeSemIgual" };
 
-        Assert.Throws<ArgumentException>(() => request.ToQuerySpec<Produto>());
+        Assert.Throws<QueryableException>(() => request.ToQuerySpec<Produto>());
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public class RequestQueryExtensionsTests
     {
         var request = new RequestQuery { QueryFilter = "=true" };
 
-        Assert.Throws<ArgumentException>(() => request.ToQuerySpec<Produto>());
+        Assert.Throws<QueryableException>(() => request.ToQuerySpec<Produto>());
     }
 
     [Fact]

@@ -1,12 +1,12 @@
 using global::Microsoft.EntityFrameworkCore;
 using global::Microsoft.Extensions.DependencyInjection;
-using Queryable.EntityFrameworkCore.Extensions;
-using Queryable.EntityFrameworkCore.Interfaces;
-using Queryable.Builders;
-using Queryable.Configuration;
-using Queryable.Core;
-using Queryable.EntityFrameworkCore.Services;
-using Queryable.Extensions;
+using Queryable.DynamicFilter.EntityFrameworkCore.Extensions;
+using Queryable.DynamicFilter.EntityFrameworkCore.Interfaces;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Configuration;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.EntityFrameworkCore.Services;
+using Queryable.DynamicFilter.Extensions;
 using Xunit;
 
 namespace Queryable.EntityFrameworkCore.Tests;
@@ -16,7 +16,7 @@ public class KeysetEfTests(SqliteInMemoryFixture fixture) : IClassFixture<Sqlite
 {
     private static PagedQueryService Servico(QueryableConfigurationRegistry? registry = null)
     {
-        var provider = new ReflectionPropertyPathProvider(registry ?? new QueryableConfigurationRegistry());
+        var provider = new ReflectionPropertyPathProvider(registry ?? Exposicao.RegistryTudo());
         var sort = new SortBuilder(provider);
         return new PagedQueryService(new QuerySpecApplier(new FilterBuilder(provider), sort), sort);
     }
@@ -47,7 +47,7 @@ public class KeysetEfTests(SqliteInMemoryFixture fixture) : IClassFixture<Sqlite
     [InlineData("ativo,nome", 2)]
     public async Task PercorrerTodasAsPaginas_DevolveTudoNaOrdem_SemPularNemRepetir(string sort, int pageSize)
     {
-        List<string> esperado = await new SortBuilder(new ReflectionPropertyPathProvider(new QueryableConfigurationRegistry()))
+        List<string> esperado = await new SortBuilder(new ReflectionPropertyPathProvider(Exposicao.RegistryTudo()))
             .ApplySort(fixture.Context.Produtos, sort).Select(p => p.Nome).ToListAsync();
 
         Assert.Equal(esperado, await PercorrerTudo(Servico(), sort, pageSize));
@@ -83,7 +83,7 @@ public class KeysetEfTests(SqliteInMemoryFixture fixture) : IClassFixture<Sqlite
     [Fact]
     public async Task SemSort_UsaDefaultSort()
     {
-        var registry = new QueryableConfigurationRegistry();
+        var registry = Exposicao.RegistryTudo();
         registry.Register(new OrdemPadrao());
 
         List<string> nomes = await PercorrerTudo(Servico(registry), null, 4);
@@ -107,7 +107,7 @@ public class KeysetEfTests(SqliteInMemoryFixture fixture) : IClassFixture<Sqlite
     {
         var spec = new QuerySpec<Produto> { Sort = "-preco,nome", PageSize = 2, After = after };
 
-        ArgumentException ex = await Assert.ThrowsAsync<ArgumentException>(() =>
+        ArgumentException ex = await Assert.ThrowsAsync<QueryableException>(() =>
             Servico().ApplyFilterKeysetAsync(fixture.Context.Produtos, spec, p => p.Nome));
 
         Assert.Equal(QueryableErrorCodes.InvalidValue, ex.GetQueryableErrorCode());
@@ -117,7 +117,7 @@ public class KeysetEfTests(SqliteInMemoryFixture fixture) : IClassFixture<Sqlite
     [Fact]
     public async Task ServicoSemSortBuilder_LancaInvalidOperation()
     {
-        var provider = new ReflectionPropertyPathProvider(new QueryableConfigurationRegistry());
+        var provider = new ReflectionPropertyPathProvider(Exposicao.RegistryTudo());
         var servico = new PagedQueryService(new QuerySpecApplier(new FilterBuilder(provider), new SortBuilder(provider)));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>

@@ -1,6 +1,6 @@
 using global::Microsoft.EntityFrameworkCore;
-using Queryable.Builders;
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Filtering;
 using Xunit;
 
 namespace Queryable.EntityFrameworkCore.Tests;
@@ -9,7 +9,7 @@ namespace Queryable.EntityFrameworkCore.Tests;
 public class QuantificadorEfTests(SqliteInMemoryFixture fixture) : IClassFixture<SqliteInMemoryFixture>
 {
     private IQueryable<Categoria> Filtrar(string expressao) =>
-        fixture.Context.Categorias.Where(new FilterBuilder().BuildPredicate<Categoria>(FilterExpressionParser.Parse(expressao)));
+        fixture.Context.Categorias.Where(new FilterBuilder(Exposicao.Tudo()).BuildPredicate<Categoria>(FilterExpressionParser.Parse(expressao)));
 
     private async Task<string[]> Nomes(string expressao) =>
         (await Filtrar(expressao).OrderBy(c => c.Id).Select(c => c.Nome).ToListAsync()).ToArray();

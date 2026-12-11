@@ -3,10 +3,10 @@ using System.Linq.Expressions;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
-using Queryable.Builders;
-using Queryable.Configuration;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Configuration;
 
-namespace Queryable.Core;
+namespace Queryable.DynamicFilter.Core;
 
 /// <summary>
 /// Paginação por cursor (keyset): em vez de <c>Skip(n)</c>, a próxima página começa

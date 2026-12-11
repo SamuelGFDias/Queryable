@@ -1,8 +1,8 @@
 using System.Linq.Expressions;
 using Xunit;
-using Queryable.Builders;
-using Queryable.Filtering;
-using Queryable.Interfaces;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Filtering;
+using Queryable.DynamicFilter.Interfaces;
 
 namespace Queryable.Tests;
 
@@ -52,7 +52,7 @@ public class FilterNodeCompilerTests
 
     private static List<Produto> Filtrar(FilterNode filter)
     {
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var predicate = builder.BuildPredicate<Produto>(filter);
         return CriarProdutos().AsQueryable().Where(predicate).ToList();
     }
@@ -152,7 +152,7 @@ public class FilterNodeCompilerTests
     {
         var filter = new FilterCondition("campoinexistente", "eq", "x");
 
-        ArgumentException ex = Assert.Throws<ArgumentException>(() => Filtrar(filter));
+        ArgumentException ex = Assert.Throws<QueryableException>(() => Filtrar(filter));
 
         Assert.Equal("Campo 'campoinexistente' não é pesquisável.", ex.Message);
     }
@@ -171,7 +171,7 @@ public class FilterNodeCompilerTests
     [Fact]
     public void BuildPredicate_QueryParamsEFilterNulo_DelegaParaSobrecargaDeDicionario()
     {
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var queryParams = new Dictionary<string, string> { ["ativo"] = "true" };
 
         var predicate = builder.BuildPredicate<Produto>(queryParams, filter: null);
@@ -184,7 +184,7 @@ public class FilterNodeCompilerTests
     [Fact]
     public void BuildPredicate_QueryParamsEFilterPreenchidos_CombinamPorAnd()
     {
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var queryParams = new Dictionary<string, string> { ["ativo"] = "true" };
         var filter = new FilterGroup(FilterLogic.Or,
         [
@@ -203,7 +203,7 @@ public class FilterNodeCompilerTests
     [Fact]
     public void BuildPredicate_QueryParamsVazioEFilterPreenchido_ResultadoIgualAoFilterIsolado()
     {
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var filter = new FilterCondition("categoria.nome", "eq", "Papelaria");
 
         var predicate = builder.BuildPredicate<Produto>(new Dictionary<string, string>(), filter);
@@ -211,34 +211,5 @@ public class FilterNodeCompilerTests
 
         Assert.Equal(2, resultado.Count);
         Assert.All(resultado, p => Assert.Equal("Papelaria", p.Categoria.Nome));
-    }
-
-    private sealed class FilterBuilderSemSuporteAArvore : IFilterBuilder
-    {
-        public Expression<Func<T, bool>> BuildPredicate<T>(IDictionary<string, string> queryParams) =>
-            _ => true;
-    }
-
-    [Fact]
-    public void IFilterBuilder_ImplementacaoExternaSemOverride_FilterNulo_DelegaParaDicionario()
-    {
-        // Default interface method: implementação externa que não sobrescreveu a sobrecarga
-        // nova continua funcionando quando filter é null (aditivo, sem quebrar consumidores
-        // externos existentes).
-        IFilterBuilder builder = new FilterBuilderSemSuporteAArvore();
-
-        var predicate = builder.BuildPredicate<Produto>(new Dictionary<string, string>(), filter: null);
-
-        Assert.True(predicate.Compile()(new Produto()));
-    }
-
-    [Fact]
-    public void IFilterBuilder_ImplementacaoExternaSemOverride_FilterPreenchido_LancaNotSupportedException()
-    {
-        IFilterBuilder builder = new FilterBuilderSemSuporteAArvore();
-        var filter = new FilterCondition("nome", "eq", "x");
-
-        Assert.Throws<NotSupportedException>(() =>
-            builder.BuildPredicate<Produto>(new Dictionary<string, string>(), filter));
     }
 }

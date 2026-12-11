@@ -1,4 +1,4 @@
-namespace Queryable.Filtering;
+namespace Queryable.DynamicFilter.Filtering;
 
 /// <summary>
 /// Erro de sintaxe ao interpretar uma expressão da mini-linguagem textual de filtros compostos

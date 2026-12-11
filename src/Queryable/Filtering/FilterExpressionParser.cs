@@ -1,11 +1,11 @@
-namespace Queryable.Filtering;
+namespace Queryable.DynamicFilter.Filtering;
 
 /// <summary>
 /// Parser da mini-linguagem textual de filtros compostos, pensada para uso em GET/query string,
 /// onde uma árvore JSON seria pouco natural (seção 4 de <c>docs/proposta-filtros-compostos.md</c>).
 /// Produz a mesma árvore <see cref="FilterNode"/> que a porta JSON
 /// (<see cref="FilterNodeJsonConverter"/>) já consome — o compilador <c>FilterNode → Expression</c>
-/// de <see cref="Queryable.Builders.FilterBuilder"/> não distingue a origem da árvore.
+/// de <see cref="Queryable.DynamicFilter.Builders.FilterBuilder"/> não distingue a origem da árvore.
 /// </summary>
 /// <remarks>
 /// <para>Gramática:</para>
@@ -41,7 +41,7 @@ namespace Queryable.Filtering;
 /// <b>Operador <c>in</c>.</b> Exige lista entre parênteses, separada por vírgula:
 /// <c>id__in=(1,2,3)</c>. Cada item segue a mesma regra de aspas dos valores simples. O parser
 /// desfaz os parênteses e devolve os itens juntos em uma única string separada por vírgula (o
-/// formato CSV que <see cref="Queryable.Builders.FilterBuilder"/> já consome via
+/// formato CSV que <see cref="Queryable.DynamicFilter.Builders.FilterBuilder"/> já consome via
 /// <c>Split(',')</c>) — por isso um item cujo conteúdo resolvido contém uma vírgula literal (só
 /// possível quando o item veio entre aspas) é rejeitado com um erro claro, em vez de gerar um
 /// filtro silenciosamente errado.

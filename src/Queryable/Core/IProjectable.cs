@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
 
-namespace Queryable.Core;
+namespace Queryable.DynamicFilter.Core;
 
 /// <summary>
 /// Permite que um DTO declare a própria projeção a partir de uma entidade.

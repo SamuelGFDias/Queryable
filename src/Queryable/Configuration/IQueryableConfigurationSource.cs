@@ -1,4 +1,4 @@
-namespace Queryable.Configuration;
+namespace Queryable.DynamicFilter.Configuration;
 
 /// <summary>
 /// Interface não genérica implementada explicitamente por <see cref="QueryableConfiguration{TEntity}"/>,

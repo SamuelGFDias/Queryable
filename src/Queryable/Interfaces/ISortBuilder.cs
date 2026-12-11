@@ -1,4 +1,4 @@
-﻿namespace Queryable.Interfaces;
+﻿namespace Queryable.DynamicFilter.Interfaces;
 
 public interface ISortBuilder
 {
@@ -6,9 +6,7 @@ public interface ISortBuilder
 
     /// <summary>
     /// Resolve o <c>sort</c> nas chaves de ordenação (ou na ordenação padrão, sem <c>sort</c>). Usado pela
-    /// paginação por cursor. Implementação padrão (aditiva) lança <see cref="NotSupportedException"/>;
-    /// <c>SortBuilder</c> sobrescreve.
+    /// paginação por cursor.
     /// </summary>
-    IReadOnlyList<Queryable.Configuration.SortKey> ResolveSortKeys<T>(string? sortFields) =>
-        throw new NotSupportedException("Esta implementação de ISortBuilder não resolve chaves de ordenação.");
+    IReadOnlyList<Queryable.DynamicFilter.Configuration.SortKey> ResolveSortKeys<T>(string? sortFields);
 }

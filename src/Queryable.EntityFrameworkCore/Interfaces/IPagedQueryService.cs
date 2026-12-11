@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
-using Queryable.Core;
+using Queryable.DynamicFilter.Core;
 
-namespace Queryable.EntityFrameworkCore.Interfaces;
+namespace Queryable.DynamicFilter.EntityFrameworkCore.Interfaces;
 
 /// <summary>
 /// Aplica filtro, ordenação e paginação dinâmicos (via <see cref="QuerySpec{T}"/>)
@@ -147,11 +147,6 @@ public interface IPagedQueryService
     /// ou o montado à mão. Os limites (<c>FilterLimits</c>) já foram verificados por quem montou o
     /// <paramref name="spec"/>; esta sobrecarga não revalida.
     /// </summary>
-    /// <remarks>
-    /// Membro de interface com implementação padrão (aditivo, para não quebrar implementações
-    /// externas de <see cref="IPagedQueryService"/>): a implementação padrão lança
-    /// <see cref="NotSupportedException"/>; <c>PagedQueryService</c> a sobrescreve.
-    /// </remarks>
     Task<PagedResult<TDto>> ApplyFilterPaginatedAsync<TEntity, TDto>(
         IQueryable<TEntity> query,
         QuerySpec<TEntity> spec,
@@ -159,9 +154,7 @@ public interface IPagedQueryService
         Func<IQueryable<TEntity>, IQueryable<TEntity>>? afterSpec = null,
         CancellationToken ct = default)
         where TEntity : class
-        where TDto : class
-        => throw new NotSupportedException(
-            "Esta implementação de IPagedQueryService não suporta QuerySpec<T> diretamente.");
+        where TDto : class;
 
     /// <summary>
     /// Igual à sobrecarga com <see cref="QuerySpec{T}"/> e projeção explícita, mas obtém a projeção de
@@ -183,10 +176,6 @@ public interface IPagedQueryService
     /// <c>COUNT</c>. Ver <see cref="KeysetPagination"/> para as regras do cursor — em especial, a
     /// ordenação precisa terminar numa chave única.
     /// </summary>
-    /// <remarks>
-    /// Membro de interface com implementação padrão (aditivo): lança
-    /// <see cref="NotSupportedException"/>; <c>PagedQueryService</c> a sobrescreve.
-    /// </remarks>
     Task<KeysetPage<TDto>> ApplyFilterKeysetAsync<TEntity, TDto>(
         IQueryable<TEntity> query,
         QuerySpec<TEntity> spec,
@@ -194,9 +183,7 @@ public interface IPagedQueryService
         Func<IQueryable<TEntity>, IQueryable<TEntity>>? afterSpec = null,
         CancellationToken ct = default)
         where TEntity : class
-        where TDto : class
-        => throw new NotSupportedException(
-            "Esta implementação de IPagedQueryService não suporta paginação por cursor.");
+        where TDto : class;
 
     /// <summary>
     /// Igual à sobrecarga com projeção explícita, mas obtém a projeção de <c>TDto.Projection</c>.

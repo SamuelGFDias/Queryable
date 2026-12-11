@@ -55,20 +55,22 @@ Siga [`references/setup.md`](references/setup.md). Em resumo:
 
 1. Instalar `Queryable.DynamicFilter` (e `Queryable.DynamicFilter.EntityFrameworkCore` se a fonte
    de dados for EF Core). Não fixe `--version`.
-2. Registrar no DI. Com limites customizados e EF Core, a sobrecarga
-   `AddQueryableDynamicFilter(limits => ...)` tem que vir **antes** de
-   `AddQueryableDynamicFilterEfCore()`, senão os limites são ignorados em silêncio.
+2. Registrar no DI. Na 11.0, os limites usam o Options pattern (ordem livre). Na 10.x, com limites
+   customizados e EF Core, a sobrecarga `AddQueryableDynamicFilter(limits => ...)` tinha que vir
+   **antes** de `AddQueryableDynamicFilterEfCore()`, senão os limites eram ignorados em silêncio.
 3. Escolher o caminho:
    - **Caminho A** — controller recebe `[FromQuery] QuerySpec<T>`; exige registrar
      `QuerySpecModelBinderProvider` no MVC.
    - **Caminho B** (recomendado com EF Core) — controller recebe `RequestQuery` e chama
      `IPagedQueryService.ApplyFilterPaginatedAsync`.
-4. **Fechar a superfície exposta.** Por padrão, *toda* propriedade pública da entidade e das
-   navegações é filtrável e ordenável; `[Queryable]` só renomeia, não restringe. Para cada entidade
-   exposta, pergunte à pessoa se há campo sensível e, se houver, crie uma
+4. **Fechar a superfície exposta.** Na 11.0, por padrão só os escalares da raiz são expostos;
+   navegações e coleções usadas pelo frontend precisam de `For(...)`. Na 10.x, *toda* propriedade
+   pública da entidade e das navegações era exposta. Em qualquer versão, `[Queryable]` só renomeia.
+   Para cada entidade exposta, pergunte à pessoa se há campo sensível e, se houver, crie uma
    `QueryableConfiguration<TEntity>` com `OnlyMapped()` ou `Ignore(...)`.
-5. Tratar erros de entrada como `400` (campo inexistente, valor inválido, limite estourado). Fora
-   o que o model binder do Caminho A já converte, essas exceções viram `500` se ninguém as tratar.
+5. Tratar erros de entrada como `400` (campo inexistente, valor inválido, limite estourado). Na
+   11.0: `AddQueryableProblemDetails()` + `app.UseExceptionHandler()`. Sem tratamento, essas
+   exceções viram `500`.
 
 ## Passo 2B — Migração
 
@@ -105,9 +107,10 @@ essa parte não está coberta pela skill.
 
 ## Armadilhas que valem em qualquer versão
 
-- `Apply` **sempre** ordena: sem `sort`, aplica `OrderBy(x => 0)`, que descarta qualquer
-  `OrderBy` feito antes na `query`. Ordenação padrão vai dentro do `afterSpec`, e condicional:
-  `afterSpec: q => string.IsNullOrWhiteSpace(request.Sort) ? q.OrderByDescending(p => p.CriadoEm) : q`.
+- `Apply` **sempre** ordena: sem `sort`, aplica o `DefaultSort(...)` configurado (desde a 10.13.0)
+  ou `OrderBy(x => 0)`, que descarta qualquer `OrderBy` feito antes na `query`. Ordenação padrão vai
+  em `DefaultSort(...)` na configuração fluente; em versões anteriores, dentro do `afterSpec`, e
+  condicional: `afterSpec: q => string.IsNullOrWhiteSpace(request.Sort) ? q.OrderByDescending(p => p.CriadoEm) : q`.
 - No Caminho A manual, a ordem é `Apply` → `CountAsync` → `ApplyPaged`. Contar depois de
   `ApplyPaged` dá o tamanho da página, não o total.
 - `new FilterBuilder()`/`new SortBuilder()` sem argumentos ignoram toda a configuração fluente.
@@ -116,5 +119,6 @@ essa parte não está coberta pela skill.
   cacheado por tipo na primeira consulta). Registre tudo na inicialização.
 - `RequestQuery.QueryFilter` com `in` exige `;` na string, mesmo com um filtro só:
   `"categoriaid__in=1,2;"`.
-- O namespace raiz é `Queryable`, que sombreia `System.Linq.Queryable`. Se o projeto chama
+- O namespace raiz é `Queryable.DynamicFilter` (11.0; `Queryable` até a 10.x), e o prefixo
+  `Queryable` sombreia `System.Linq.Queryable`. Se o projeto chama
   `Queryable.OrderBy(...)` por reflexão ou de forma estática, escreva `System.Linq.Queryable`.

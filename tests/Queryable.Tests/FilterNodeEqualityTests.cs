@@ -1,4 +1,4 @@
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Filtering;
 using Xunit;
 
 namespace Queryable.Tests;

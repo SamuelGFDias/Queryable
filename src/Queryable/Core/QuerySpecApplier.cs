@@ -1,7 +1,7 @@
 ﻿using System.Linq.Expressions;
-using Queryable.Interfaces;
+using Queryable.DynamicFilter.Interfaces;
 
-namespace Queryable.Core;
+namespace Queryable.DynamicFilter.Core;
 
 public class QuerySpecApplier(IFilterBuilder filterBuilder, ISortBuilder sortBuilder) : IQuerySpecApplier
 {
@@ -12,7 +12,7 @@ public class QuerySpecApplier(IFilterBuilder filterBuilder, ISortBuilder sortBui
     /// Regra de combinação de filtro: se <see cref="QuerySpec{T}.Filter"/> for <c>null</c>, o
     /// comportamento é idêntico ao anterior a esta árvore — só <see cref="QuerySpec{T}.Filters"/>
     /// é considerado. Se ambos estiverem preenchidos, o predicado final é
-    /// <c>AND(Filters, Filter)</c> (ver <see cref="IFilterBuilder.BuildPredicate{T}(IDictionary{string,string},Queryable.Filtering.FilterNode?)"/>).
+    /// <c>AND(Filters, Filter)</c> (ver <see cref="IFilterBuilder.BuildPredicate{T}(IDictionary{string,string},Queryable.DynamicFilter.Filtering.FilterNode?)"/>).
     /// </remarks>
     public IQueryable<T> Apply<T>(IQueryable<T> query, QuerySpec<T> spec)
     {

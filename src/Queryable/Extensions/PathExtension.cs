@@ -1,8 +1,8 @@
 ﻿using System.Collections;
 using System.Reflection;
-using Queryable.Attributes;
+using Queryable.DynamicFilter.Attributes;
 
-namespace Queryable.Extensions;
+namespace Queryable.DynamicFilter.Extensions;
 
 public static class PathExtension
 {
@@ -11,9 +11,9 @@ public static class PathExtension
     // limitando o custo de grafos de entidades muito profundos.
     private const int MaxDepth = 5;
 
-    public static Dictionary<string, List<PropertyInfo>> BuildPropertyPaths<T>()
+    public static Dictionary<string, IReadOnlyList<PropertyInfo>> BuildPropertyPaths<T>()
     {
-        var result = new Dictionary<string, List<PropertyInfo>>(StringComparer.OrdinalIgnoreCase);
+        var result = new Dictionary<string, IReadOnlyList<PropertyInfo>>(StringComparer.OrdinalIgnoreCase);
         // o próprio tipo raiz entra no conjunto de "tipos no caminho atual" antes de começar,
         // para que um ciclo direto para T (ex.: No.Proximo do tipo No) também seja cortado.
         BuildPathsRecursively(typeof(T), [], "", result, [typeof(T)], 0);
@@ -26,6 +26,19 @@ public static class PathExtension
     /// <see cref="IEnumerable"/>, exceto <see cref="string"/>. Centralizada para os três não
     /// divergirem (issue #2).
     /// </summary>
+    /// <summary>
+    /// Tipo escalar para fins de exposição padrão (<c>QueryableExposure.RootScalars</c>): primitivos,
+    /// <c>string</c>, <c>decimal</c>, datas/horas, <c>Guid</c>, enums e os anuláveis deles.
+    /// </summary>
+    internal static bool IsScalarType(Type type)
+    {
+        Type t = Nullable.GetUnderlyingType(type) ?? type;
+        return t.IsPrimitive || t.IsEnum
+            || t == typeof(string) || t == typeof(decimal) || t == typeof(Guid)
+            || t == typeof(DateTime) || t == typeof(DateTimeOffset) || t == typeof(TimeSpan)
+            || t == typeof(DateOnly) || t == typeof(TimeOnly);
+    }
+
     internal static bool IsCollectionType(Type type) =>
         type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
 
@@ -44,9 +57,9 @@ public static class PathExtension
 
     private static void BuildPathsRecursively(
         Type type,
-        List<PropertyInfo> currentPath,
+        IReadOnlyList<PropertyInfo> currentPath,
         string prefix,
-        Dictionary<string, List<PropertyInfo>> result,
+        Dictionary<string, IReadOnlyList<PropertyInfo>> result,
         HashSet<Type> typesInCurrentPath,
         int depth
     )
@@ -70,7 +83,7 @@ public static class PathExtension
                                    : $"{prefix}.{alias}";
 
             // novo caminho de propriedades
-            List<PropertyInfo> newPath = currentPath.Append(prop).ToList();
+            IReadOnlyList<PropertyInfo> newPath = currentPath.Append(prop).ToList();
 
             // adiciona ao dicionário (a propriedade em si é sempre endereçável, mesmo
             // quando as guardas abaixo impedem descer para dentro do seu tipo)

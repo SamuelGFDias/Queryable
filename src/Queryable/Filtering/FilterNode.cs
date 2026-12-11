@@ -1,13 +1,13 @@
 using System.Text.Json.Serialization;
 
-namespace Queryable.Filtering;
+namespace Queryable.DynamicFilter.Filtering;
 
 /// <summary>
 /// Nó da árvore de filtro composto. Representação intermediária única entre as portas de
 /// entrada (dicionário legado <c>Dictionary&lt;string,string&gt;</c>, a porta JSON via
 /// <see cref="FilterNodeJsonConverter"/> e, no futuro, a mini-linguagem de query string) e o
 /// compilador que produz a <see cref="System.Linq.Expressions.Expression"/> final consumida por
-/// <see cref="Queryable.Builders.FilterBuilder"/>.
+/// <see cref="Queryable.DynamicFilter.Builders.FilterBuilder"/>.
 /// </summary>
 /// <remarks>
 /// Anotado com <see cref="JsonConverterAttribute"/> apontando para

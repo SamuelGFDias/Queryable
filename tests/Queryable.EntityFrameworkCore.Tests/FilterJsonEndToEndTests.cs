@@ -1,10 +1,10 @@
 using System.Text.Json;
 using global::Microsoft.EntityFrameworkCore;
-using Queryable.Builders;
-using Queryable.Core;
-using Queryable.EntityFrameworkCore.Interfaces;
-using Queryable.EntityFrameworkCore.Services;
-using Queryable.Filtering;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.EntityFrameworkCore.Interfaces;
+using Queryable.DynamicFilter.EntityFrameworkCore.Services;
+using Queryable.DynamicFilter.Filtering;
 using Xunit;
 
 namespace Queryable.EntityFrameworkCore.Tests;
@@ -29,7 +29,7 @@ public class FilterJsonEndToEndTests : IClassFixture<SqliteInMemoryFixture>
     public FilterJsonEndToEndTests(SqliteInMemoryFixture fixture)
     {
         _fixture = fixture;
-        _service = new PagedQueryService(new QuerySpecApplier(new FilterBuilder(), new SortBuilder()));
+        _service = new PagedQueryService(new QuerySpecApplier(new FilterBuilder(Exposicao.Tudo()), new SortBuilder(Exposicao.Tudo())));
     }
 
     private IQueryable<Produto> Produtos => _fixture.Context.Produtos;

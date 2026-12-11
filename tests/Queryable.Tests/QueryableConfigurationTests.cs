@@ -1,9 +1,9 @@
 using System.Linq.Expressions;
 using Xunit;
-using Queryable.Builders;
-using Queryable.Configuration;
-using Queryable.Extensions;
-using Queryable.Interfaces;
+using Queryable.DynamicFilter.Builders;
+using Queryable.DynamicFilter.Configuration;
+using Queryable.DynamicFilter.Extensions;
+using Queryable.DynamicFilter.Interfaces;
 
 namespace Queryable.Tests;
 
@@ -86,7 +86,7 @@ public class QueryableConfigurationTests
     private static IPropertyPathProvider CriarProvider<TEntity>(QueryableConfiguration<TEntity> configuracao)
         where TEntity : class
     {
-        var registry = new QueryableConfigurationRegistry();
+        var registry = Exposicao.RegistryTudo();
         registry.Register(configuracao);
         return new ReflectionPropertyPathProvider(registry);
     }
@@ -98,9 +98,9 @@ public class QueryableConfigurationTests
     {
         IPropertyPathProvider provider = CriarProvider(new ProdutoConfigColapsaCategoria());
 
-        IReadOnlyDictionary<string, List<System.Reflection.PropertyInfo>> caminhos = provider.GetPaths<Produto>();
+        IReadOnlyDictionary<string, IReadOnlyList<System.Reflection.PropertyInfo>> caminhos = provider.GetPaths<Produto>();
 
-        Assert.True(caminhos.TryGetValue("categoria", out List<System.Reflection.PropertyInfo>? caminho));
+        Assert.True(caminhos.TryGetValue("categoria", out IReadOnlyList<System.Reflection.PropertyInfo>? caminho));
         Assert.Equal(new[] { "Categoria", "Nome" }, caminho!.Select(p => p.Name).ToArray());
     }
 
@@ -123,7 +123,7 @@ public class QueryableConfigurationTests
     [Fact]
     public void AliasConfigurado_SobrescreveEntradaAutomaticaDeMesmoAlias()
     {
-        var providerSemConfig = new ReflectionPropertyPathProvider();
+        var providerSemConfig = Exposicao.Tudo();
         var automatico = providerSemConfig.GetPaths<Produto>();
         Assert.Equal(new[] { "Categoria" }, automatico["categoria"].Select(p => p.Name).ToArray());
 
@@ -162,12 +162,12 @@ public class QueryableConfigurationTests
     [Fact]
     public void OnlyMapped_PropriedadeSensivelNaoMapeada_DeixaDeSerConsultavel()
     {
-        var registry = new QueryableConfigurationRegistry();
+        var registry = Exposicao.RegistryTudo();
         registry.Register(new ProdutoConfigOnlyMapped());
         var provider = new ReflectionPropertyPathProvider(registry);
         var filterBuilder = new FilterBuilder(provider);
 
-        ArgumentException ex = Assert.Throws<ArgumentException>(() =>
+        ArgumentException ex = Assert.Throws<QueryableException>(() =>
             filterBuilder.BuildPredicate<Produto>(new Dictionary<string, string> { ["numeroopcional"] = "5" }));
 
         Assert.Contains("numeroopcional", ex.Message);
@@ -298,7 +298,7 @@ public class QueryableConfigurationTests
 
         var caminhos = provider.GetPaths<Registro>();
 
-        Assert.True(caminhos.TryGetValue("documento_pessoa", out List<System.Reflection.PropertyInfo>? caminho));
+        Assert.True(caminhos.TryGetValue("documento_pessoa", out IReadOnlyList<System.Reflection.PropertyInfo>? caminho));
         Assert.Equal(new[] { "Pessoa", "Documento", "Value" }, caminho!.Select(p => p.Name).ToArray());
     }
 
