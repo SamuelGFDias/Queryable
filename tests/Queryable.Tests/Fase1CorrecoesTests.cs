@@ -50,7 +50,7 @@ public class Fase1CorrecoesTests
     [InlineData("ativo", "talvez")]        // bool
     public void ValorMalFormatado_LancaArgumentException_NaoFormatException(string chave, string valor)
     {
-        ArgumentException ex = Assert.Throws<ArgumentException>(() => Filtrar((chave, valor)));
+        ArgumentException ex = Assert.Throws<QueryableException>(() => Filtrar((chave, valor)));
 
         Assert.Contains(valor, ex.Message);
         Assert.NotNull(ex.InnerException);
@@ -59,13 +59,13 @@ public class Fase1CorrecoesTests
     [Fact]
     public void ValorMalFormatadoDentroDeIn_LancaArgumentException()
     {
-        Assert.Throws<ArgumentException>(() => Filtrar(("valor__in", "10,abc")));
+        Assert.Throws<QueryableException>(() => Filtrar(("valor__in", "10,abc")));
     }
 
     [Fact]
     public void Null_EmCampoNaoAnulavel_LancaArgumentException()
     {
-        ArgumentException ex = Assert.Throws<ArgumentException>(() => Filtrar(("valor", "null")));
+        ArgumentException ex = Assert.Throws<QueryableException>(() => Filtrar(("valor", "null")));
         Assert.Contains("null", ex.Message);
     }
 
@@ -155,7 +155,7 @@ public class Fase1CorrecoesTests
     [Fact]
     public void SkipCount_ComOverflow_LancaArgumentException()
     {
-        Assert.Throws<ArgumentException>(() => QuerySpecApplier.SkipCount(int.MaxValue, 1000));
+        Assert.Throws<QueryableException>(() => QuerySpecApplier.SkipCount(int.MaxValue, 1000));
         Assert.Equal(20, QuerySpecApplier.SkipCount(3, 10));
     }
 
@@ -165,7 +165,7 @@ public class Fase1CorrecoesTests
         var applier = new QuerySpecApplier(Builder, new SortBuilder());
         var spec = new QuerySpec<Produto> { Page = int.MaxValue, PageSize = 100 };
 
-        Assert.Throws<ArgumentException>(() => applier.ApplyPaged(Produtos().AsQueryable(), spec).ToList());
+        Assert.Throws<QueryableException>(() => applier.ApplyPaged(Produtos().AsQueryable(), spec).ToList());
     }
 
     [Fact]

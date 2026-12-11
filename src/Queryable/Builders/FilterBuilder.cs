@@ -257,7 +257,10 @@ namespace Queryable.DynamicFilter.Builders
                     => ParseBool(value, field)
                         ? Expression.Equal(member, Expression.Constant(null, targetProp.PropertyType))
                         : Expression.NotEqual(member, Expression.Constant(null, targetProp.PropertyType)),
-                _    => throw new NotSupportedException($"Operador '{condition.Operator}' não suportado para {targetProp.Name}")
+                _    => throw QueryableErrors.Create(
+                    QueryableErrorCodes.OperatorNotSupported,
+                    $"Operador '{condition.Operator}' não suportado para o campo '{condition.Field}' (tipo {targetProp.PropertyType.Name}).",
+                    condition.Field)
             };
         }
 

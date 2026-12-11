@@ -107,7 +107,7 @@ public class KeysetEfTests(SqliteInMemoryFixture fixture) : IClassFixture<Sqlite
     {
         var spec = new QuerySpec<Produto> { Sort = "-preco,nome", PageSize = 2, After = after };
 
-        ArgumentException ex = await Assert.ThrowsAsync<ArgumentException>(() =>
+        ArgumentException ex = await Assert.ThrowsAsync<QueryableException>(() =>
             Servico().ApplyFilterKeysetAsync(fixture.Context.Produtos, spec, p => p.Nome));
 
         Assert.Equal(QueryableErrorCodes.InvalidValue, ex.GetQueryableErrorCode());

@@ -167,7 +167,7 @@ public class QueryableConfigurationTests
         var provider = new ReflectionPropertyPathProvider(registry);
         var filterBuilder = new FilterBuilder(provider);
 
-        ArgumentException ex = Assert.Throws<ArgumentException>(() =>
+        ArgumentException ex = Assert.Throws<QueryableException>(() =>
             filterBuilder.BuildPredicate<Produto>(new Dictionary<string, string> { ["numeroopcional"] = "5" }));
 
         Assert.Contains("numeroopcional", ex.Message);

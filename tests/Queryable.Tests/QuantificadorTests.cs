@@ -105,7 +105,7 @@ public class QuantificadorTests
     [Fact]
     public void Compilador_CampoQueNaoEhColecao_ArgumentException()
     {
-        Assert.Throws<ArgumentException>(() => Ids(new FilterQuantifier("nome", FilterQuantifierKind.Any, null)));
+        Assert.Throws<QueryableException>(() => Ids(new FilterQuantifier("nome", FilterQuantifierKind.Any, null)));
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public class QuantificadorTests
         var builder = new FilterBuilder(new ReflectionPropertyPathProvider(registry));
 
         // "ativo" foi escondido de Produto pela configuração: dentro do any também.
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<QueryableException>(() =>
             Ids(FilterExpressionParser.Parse("produtos any (ativo=true)"), builder));
         Assert.Equal([2], Ids(FilterExpressionParser.Parse("produtos any (nome=C)"), builder));
     }

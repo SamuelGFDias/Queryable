@@ -136,7 +136,7 @@ public class AliasUsageTests
         config.ChamarFor(p => p.Nome).As("soOrdenacao").SortOnly();
         var filterBuilder = new FilterBuilder(CriarProvider(config));
 
-        ArgumentException ex = Assert.Throws<ArgumentException>(() =>
+        ArgumentException ex = Assert.Throws<QueryableException>(() =>
             filterBuilder.BuildPredicate<Produto>(new Dictionary<string, string> { ["soOrdenacao"] = "x" }));
 
         Assert.Contains("não é pesquisável", ex.Message);
@@ -151,7 +151,7 @@ public class AliasUsageTests
         config.ChamarFor(p => p.Nome).As("campoRestrito").FilterOnly();
         var sortBuilder = new SortBuilder(CriarProvider(config));
 
-        ArgumentException ex = Assert.Throws<ArgumentException>(() =>
+        ArgumentException ex = Assert.Throws<QueryableException>(() =>
             sortBuilder.ApplySort(CriarProdutos().AsQueryable(), "campoRestrito"));
 
         Assert.Contains("não encontrado", ex.Message);
@@ -216,7 +216,7 @@ public class AliasUsageTests
         config.ChamarForSort(p => p.NomeSocial ?? p.Nome).As("nomeExibicao");
         var filterBuilder = new FilterBuilder(CriarProvider(config));
 
-        ArgumentException ex = Assert.Throws<ArgumentException>(() =>
+        ArgumentException ex = Assert.Throws<QueryableException>(() =>
             filterBuilder.BuildPredicate<Produto>(new Dictionary<string, string> { ["nomeExibicao"] = "Alfa" }));
 
         Assert.Contains("não é pesquisável", ex.Message);
@@ -341,7 +341,7 @@ public class AliasUsageTests
         Assert.True(provider.GetPaths<Produto>(QueryableUsage.Filter).ContainsKey("ativo"));
 
         var sortBuilder = new SortBuilder(provider);
-        ArgumentException ex = Assert.Throws<ArgumentException>(() =>
+        ArgumentException ex = Assert.Throws<QueryableException>(() =>
             sortBuilder.ApplySort(CriarProdutos().AsQueryable(), "ativo"));
 
         Assert.Contains("não encontrado", ex.Message);
@@ -362,7 +362,7 @@ public class AliasUsageTests
         Assert.True(provider.GetPaths<Produto>(QueryableUsage.Sort).ContainsKey("preco"));
 
         var filterBuilder = new FilterBuilder(provider);
-        ArgumentException ex = Assert.Throws<ArgumentException>(() =>
+        ArgumentException ex = Assert.Throws<QueryableException>(() =>
             filterBuilder.BuildPredicate<Produto>(new Dictionary<string, string> { ["valor"] = "10" }));
 
         Assert.Contains("não é pesquisável", ex.Message);

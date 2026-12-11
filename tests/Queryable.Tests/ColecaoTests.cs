@@ -47,7 +47,7 @@ public class ColecaoTests
     {
         var builder = new FilterBuilder();
 
-        var ex = Assert.Throws<ArgumentException>(() =>
+        var ex = Assert.Throws<QueryableException>(() =>
             builder.BuildPredicate<Categoria>(new Dictionary<string, string> { ["produtos"] = "x" }));
 
         Assert.Contains("'produtos' é uma coleção", ex.Message);
@@ -59,7 +59,7 @@ public class ColecaoTests
     {
         var builder = new FilterBuilder();
 
-        var ex = Assert.Throws<ArgumentException>(() =>
+        var ex = Assert.Throws<QueryableException>(() =>
             builder.BuildPredicate<Categoria>(new Dictionary<string, string> { ["produtos__in"] = "a,b" }));
 
         Assert.Contains("'produtos' é uma coleção", ex.Message);
@@ -70,7 +70,7 @@ public class ColecaoTests
     {
         var builder = new FilterBuilder();
 
-        var ex = Assert.Throws<ArgumentException>(() =>
+        var ex = Assert.Throws<QueryableException>(() =>
             builder.BuildPredicate<Produto>(new Dictionary<string, string> { ["categoria.produtos"] = "x" }));
 
         Assert.Contains("'categoria.produtos' é uma coleção", ex.Message);
@@ -82,7 +82,7 @@ public class ColecaoTests
     {
         var builder = new SortBuilder();
 
-        var ex = Assert.Throws<ArgumentException>(() =>
+        var ex = Assert.Throws<QueryableException>(() =>
             builder.ApplySort(CriarCategorias().AsQueryable(), "produtos"));
 
         Assert.Contains("'produtos' é uma coleção", ex.Message);

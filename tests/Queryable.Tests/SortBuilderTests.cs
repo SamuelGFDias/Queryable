@@ -80,7 +80,7 @@ public class SortBuilderTests
     {
         var builder = new SortBuilder();
 
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<QueryableException>(() =>
             builder.ApplySort(CriarProdutos().AsQueryable(), "campoinexistente"));
     }
 }

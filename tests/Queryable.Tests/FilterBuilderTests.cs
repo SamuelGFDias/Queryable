@@ -209,10 +209,12 @@ public class FilterBuilderTests
     }
 
     [Fact]
-    public void Contains_LancaNotSupported_QuandoPropriedadeNaoEhString()
+    public void Contains_LancaOperatorNotSupported_QuandoPropriedadeNaoEhString()
     {
-        Assert.Throws<NotSupportedException>(() =>
+        QueryableException ex = Assert.Throws<QueryableException>(() =>
             Filtrar(new Dictionary<string, string> { ["valor__contains"] = "10" }));
+        Assert.Equal(QueryableErrorCodes.OperatorNotSupported, ex.ErrorCode);
+        Assert.Equal("valor", ex.Field);
     }
 
     // ----- in -----
@@ -286,7 +288,7 @@ public class FilterBuilderTests
     [Fact]
     public void In_ComListaVazia_LancaArgumentException()
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<QueryableException>(() =>
             Filtrar(new Dictionary<string, string> { ["nome__in"] = ",, ," }));
     }
 
@@ -306,7 +308,7 @@ public class FilterBuilderTests
     [Fact]
     public void CampoDesconhecido_LancaArgumentException_ComNomeDoCampoNaMensagem()
     {
-        ArgumentException ex = Assert.Throws<ArgumentException>(() =>
+        ArgumentException ex = Assert.Throws<QueryableException>(() =>
             Filtrar(new Dictionary<string, string> { ["campoinexistente"] = "x" }));
 
         Assert.Contains("campoinexistente", ex.Message);
@@ -373,7 +375,7 @@ public class FilterBuilderTests
     [Fact]
     public void FiltroPeloNomeOriginal_Preco_LancaArgumentException()
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<QueryableException>(() =>
             Filtrar(new Dictionary<string, string> { ["preco"] = "10" }));
     }
 

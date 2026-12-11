@@ -152,7 +152,7 @@ public class FilterNodeCompilerTests
     {
         var filter = new FilterCondition("campoinexistente", "eq", "x");
 
-        ArgumentException ex = Assert.Throws<ArgumentException>(() => Filtrar(filter));
+        ArgumentException ex = Assert.Throws<QueryableException>(() => Filtrar(filter));
 
         Assert.Equal("Campo 'campoinexistente' não é pesquisável.", ex.Message);
     }

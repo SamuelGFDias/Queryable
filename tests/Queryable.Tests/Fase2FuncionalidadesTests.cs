@@ -33,15 +33,17 @@ public class Fase2FuncionalidadesTests
     [Fact]
     public void IsNull_ValorInvalido_ArgumentException()
     {
-        ArgumentException ex = Assert.Throws<ArgumentException>(() => Nomes(("nomesocial__isnull", "talvez")));
+        ArgumentException ex = Assert.Throws<QueryableException>(() => Nomes(("nomesocial__isnull", "talvez")));
         Assert.Equal(QueryableErrorCodes.InvalidValue, ex.GetQueryableErrorCode());
     }
 
     [Fact]
-    public void OperadorDeTextoEmCampoNaoTexto_ContinuaNotSupported()
+    public void OperadorDeTextoEmCampoNaoTexto_OperatorNotSupported()
     {
-        Assert.Throws<NotSupportedException>(() => Nomes(("valor__startswith", "1")));
-        Assert.Throws<NotSupportedException>(() => Nomes(("valor__isnull", "true")));
+        Assert.Equal(QueryableErrorCodes.OperatorNotSupported,
+            Assert.Throws<QueryableException>(() => Nomes(("valor__startswith", "1"))).ErrorCode);
+        Assert.Equal(QueryableErrorCodes.OperatorNotSupported,
+            Assert.Throws<QueryableException>(() => Nomes(("valor__isnull", "true"))).ErrorCode);
     }
 
     [Fact]
@@ -57,14 +59,14 @@ public class Fase2FuncionalidadesTests
     [Fact]
     public void ErrorCode_ECampo_NasExcecoesDeEntrada()
     {
-        ArgumentException campo = Assert.Throws<ArgumentException>(() => Nomes(("inexistente", "1")));
+        ArgumentException campo = Assert.Throws<QueryableException>(() => Nomes(("inexistente", "1")));
         Assert.Equal(QueryableErrorCodes.FieldNotFilterable, campo.GetQueryableErrorCode());
         Assert.Equal("inexistente", campo.GetQueryableField());
 
-        ArgumentException valor = Assert.Throws<ArgumentException>(() => Nomes(("valor", "abc")));
+        ArgumentException valor = Assert.Throws<QueryableException>(() => Nomes(("valor", "abc")));
         Assert.Equal(QueryableErrorCodes.InvalidValue, valor.GetQueryableErrorCode());
 
-        ArgumentException sort = Assert.Throws<ArgumentException>(() =>
+        ArgumentException sort = Assert.Throws<QueryableException>(() =>
             new SortBuilder().ApplySort(Produtos().AsQueryable(), "inexistente"));
         Assert.Equal(QueryableErrorCodes.FieldNotSortable, sort.GetQueryableErrorCode());
 

@@ -68,7 +68,7 @@ public class EnumFilterTests
     [Fact]
     public void NomeInvalidoLancaArgumentException()
     {
-        var ex = Assert.Throws<ArgumentException>(() =>
+        var ex = Assert.Throws<QueryableException>(() =>
             Filtrar(new Dictionary<string, string> { ["situacao"] = "Bananas" }));
 
         Assert.Contains("não é válido para o enum", ex.Message);
@@ -77,7 +77,7 @@ public class EnumFilterTests
     [Fact]
     public void NumeroForaDoEnumLancaArgumentException()
     {
-        var ex = Assert.Throws<ArgumentException>(() =>
+        var ex = Assert.Throws<QueryableException>(() =>
             Filtrar(new Dictionary<string, string> { ["situacao"] = "999" }));
 
         Assert.Contains("não é válido para o enum", ex.Message);
@@ -86,7 +86,7 @@ public class EnumFilterTests
     [Fact]
     public void InComValorForaDoEnumLancaArgumentException()
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<QueryableException>(() =>
             Filtrar(new Dictionary<string, string> { ["situacao__in"] = "1,999" }));
     }
 
@@ -118,7 +118,7 @@ public class EnumFilterTests
     [Fact]
     public void FlagsBitForaDoEnumLancaArgumentException()
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<QueryableException>(() =>
             Filtrar(new Dictionary<string, string> { ["permissao"] = "8" }));
     }
 
@@ -142,7 +142,7 @@ public class EnumFilterTests
     [Fact]
     public void EnumComSinalValorInvalidoLancaArgumentException()
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<QueryableException>(() =>
             Filtrar(new Dictionary<string, string> { ["comsinal"] = "5" }));
     }
 
@@ -158,7 +158,7 @@ public class EnumFilterTests
     [Fact]
     public void SituacaoOpcionalInvalidaLancaArgumentException()
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<QueryableException>(() =>
             Filtrar(new Dictionary<string, string> { ["situacaoopcional"] = "999" }));
     }
 }

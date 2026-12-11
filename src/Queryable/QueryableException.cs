@@ -53,18 +53,19 @@ public static class QueryableErrorCodes
 
     /// <summary>A página pedida está fora do intervalo suportado.</summary>
     public const string PageOutOfRange = "page_out_of_range";
+
+    /// <summary>O operador não se aplica ao tipo do campo (ex.: <c>contains</c> num número, <c>isnull</c> num campo não anulável).</summary>
+    public const string OperatorNotSupported = "operator_not_supported";
 }
 
 /// <summary>
 /// Leitura do código de erro e do campo de qualquer exceção de entrada lançada pela biblioteca.
 /// </summary>
 /// <remarks>
-/// Na linha 10.x, por compatibilidade, os erros de campo, valor, <c>QueryFilter</c> e paginação
-/// continuam sendo <see cref="ArgumentException"/> exatos (quem testa com
-/// <c>Assert.Throws&lt;ArgumentException&gt;</c> não quebra), com o código e o campo guardados em
-/// <see cref="Exception.Data"/>. Só os erros de sintaxe e de limite já são <see cref="QueryableException"/>.
-/// Estes métodos leem os dois formatos, então o código de quem os usa não muda na 11.0, quando
-/// todos passam a ser <see cref="QueryableException"/>.
+/// Desde a 11.0 todo erro de entrada é <see cref="QueryableException"/>, então
+/// <see cref="QueryableException.ErrorCode"/> serve diretamente. Estes métodos continuam para quem
+/// escreveu o tratamento na 10.x (quando parte dos erros era <see cref="ArgumentException"/> com o
+/// código em <see cref="Exception.Data"/>) e leem os dois formatos.
 /// </remarks>
 public static class QueryableExceptionExtensions
 {
@@ -91,20 +92,9 @@ public static class QueryableExceptionExtensions
     }
 }
 
-/// <summary>
-/// Ponto único de criação dos erros de entrada. Na 10.x devolve <see cref="ArgumentException"/>
-/// com código e campo em <see cref="Exception.Data"/>; na 11.0 passa a devolver
-/// <see cref="QueryableException"/> — a troca acontece só aqui.
-/// </summary>
+/// <summary>Ponto único de criação dos erros de entrada.</summary>
 internal static class QueryableErrors
 {
-    internal static ArgumentException Create(string errorCode, string message, string? field = null, Exception? innerException = null)
-    {
-        var exception = new ArgumentException(message, innerException);
-        exception.Data[QueryableExceptionExtensions.ErrorCodeKey] = errorCode;
-        if (field is not null)
-            exception.Data[QueryableExceptionExtensions.FieldKey] = field;
-
-        return exception;
-    }
+    internal static QueryableException Create(string errorCode, string message, string? field = null, Exception? innerException = null) =>
+        new(errorCode, message, field, innerException);
 }

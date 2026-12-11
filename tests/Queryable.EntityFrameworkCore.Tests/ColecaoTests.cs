@@ -70,7 +70,7 @@ public class ColecaoTests : IClassFixture<SqliteInMemoryFixture>
     {
         var request = new RequestQuery { QueryFilter = "produtos=x" };
 
-        var ex = await Assert.ThrowsAsync<ArgumentException>(() =>
+        var ex = await Assert.ThrowsAsync<QueryableException>(() =>
             _service.ApplyFilterPaginatedAsync(Categorias, request, Projecao));
 
         Assert.Contains("'produtos' é uma coleção", ex.Message);
@@ -82,7 +82,7 @@ public class ColecaoTests : IClassFixture<SqliteInMemoryFixture>
     {
         var request = new RequestQuery { Sort = "produtos" };
 
-        var ex = await Assert.ThrowsAsync<ArgumentException>(() =>
+        var ex = await Assert.ThrowsAsync<QueryableException>(() =>
             _service.ApplyFilterPaginatedAsync(Categorias, request, Projecao));
 
         Assert.Contains("'produtos' é uma coleção", ex.Message);
