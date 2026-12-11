@@ -21,7 +21,7 @@ jobs:
   build-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # MinVer precisa do histórico e das tags; a validação de pacote compara com a última versão publicada.
           fetch-depth: 0
