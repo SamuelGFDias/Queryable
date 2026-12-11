@@ -226,7 +226,7 @@ namespace Queryable.DynamicFilter.Builders
                 Expression.Property);
 
             // Propriedade alvo para conversão e tipo
-            PropertyInfo targetProp = path.Last();
+            PropertyInfo targetProp = path[^1];
             string value = condition.Value;
 
             string field = condition.Field;

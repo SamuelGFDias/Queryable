@@ -173,3 +173,57 @@ public class ExposicaoPadraoTests
         Assert.Equal(QueryableExposure.All, registry.DefaultExposure);
     }
 }
+
+/// <summary>Integração com ASP.NET Core na 11.0: Options pattern e conversor JSON configurado automaticamente.</summary>
+public class AspNetCoreIntegracaoTests
+{
+    private static string GrupoComCondicoes(int n) =>
+        "{\"logic\":\"and\",\"children\":[" + string.Join(",", Enumerable.Range(0, n).Select(i => $"{{\"field\":\"nome\",\"value\":\"{i}\"}}")) + "]}";
+
+    [Fact]
+    public void LimitesConfigurados_ChegamAoJsonDoMinimalApiEDoMvc_SemRegistroManual()
+    {
+        using var sp = Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(
+            new Microsoft.Extensions.DependencyInjection.ServiceCollection().AddQueryableDynamicFilter(l => l.MaxNodes = 300));
+
+        var minimal = (Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>)
+            sp.GetService(typeof(Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>))!;
+        var mvc = (Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Mvc.JsonOptions>)
+            sp.GetService(typeof(Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Mvc.JsonOptions>))!;
+
+        string json = GrupoComCondicoes(150);
+        Assert.NotNull(System.Text.Json.JsonSerializer.Deserialize<FilterNode>(json, minimal.Value.SerializerOptions));
+        Assert.NotNull(System.Text.Json.JsonSerializer.Deserialize<FilterNode>(json, mvc.Value.JsonSerializerOptions));
+
+        // Sem configuração, o atributo do tipo valida pelos defaults (100 nós).
+        Assert.Throws<FilterLimitExceededException>(() => System.Text.Json.JsonSerializer.Deserialize<FilterNode>(json));
+    }
+
+    [Fact]
+    public void FilterLimits_OrdemDeRegistroNaoImportaMais()
+    {
+        var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection()
+            .AddQueryableDynamicFilter()
+            .AddQueryableDynamicFilter(l => l.MaxPageSize = 50)
+            .AddQueryableDynamicFilter(l => l.MaxDepth = 3);
+
+        using var sp = Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(services);
+        var limits = (FilterLimits)sp.GetService(typeof(FilterLimits))!;
+
+        Assert.Equal(50, limits.MaxPageSize);
+        Assert.Equal(3, limits.MaxDepth);
+    }
+
+    [Fact]
+    public async Task BindAsync_ErroDeSintaxe_LancaBadHttpRequestComQueryableExceptionDentro()
+    {
+        var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        context.Request.QueryString = new Microsoft.AspNetCore.Http.QueryString("?filter=nome%3D(");
+
+        var ex = await Assert.ThrowsAsync<Microsoft.AspNetCore.Http.BadHttpRequestException>(
+            () => QuerySpec<Produto>.BindAsync(context, null!).AsTask());
+
+        Assert.Equal(400, ex.StatusCode);
+        Assert.Equal(QueryableErrorCodes.FilterSyntax, Assert.IsType<FilterExpressionSyntaxException>(ex.InnerException).ErrorCode);
+    }
+}

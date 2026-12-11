@@ -78,11 +78,14 @@ public class QuerySpec<T>
     /// no DI (ou <see cref="FilterLimits.Default"/>).
     /// </summary>
     /// <remarks>
-    /// Erro de sintaxe em <c>filter=</c> ou limite excedido devolve <c>null</c>, e o Minimal API
-    /// responde <c>400</c> por parâmetro obrigatório ausente; a mensagem do erro fica em
-    /// <c>HttpContext.Items["Queryable.BindError"]</c>. Declare o parâmetro como
-    /// <c>QuerySpec&lt;T&gt;?</c> se preferir tratar o <c>null</c> você mesmo.
+    /// Desde a 11.0, erro de sintaxe em <c>filter=</c> ou limite excedido lança
+    /// <see cref="BadHttpRequestException"/> (status 400) com a mensagem do erro e a
+    /// <see cref="QueryableException"/> original em <see cref="Exception.InnerException"/>: o
+    /// ASP.NET Core responde <c>400</c> mesmo sem tratamento, e
+    /// <c>AddQueryableProblemDetails()</c> devolve um <c>ProblemDetails</c> com <c>errorCode</c> e
+    /// <c>field</c>.
     /// </remarks>
+    /// <exception cref="BadHttpRequestException">Erro de entrada na query string.</exception>
     public static ValueTask<QuerySpec<T>?> BindAsync(HttpContext context, ParameterInfo parameter)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -93,13 +96,9 @@ public class QuerySpec<T>
         {
             return ValueTask.FromResult<QuerySpec<T>?>(QuerySpecModelBinder<T>.BuildSpec(context.Request.Query, limits));
         }
-        catch (Exception ex) when (ex is FilterExpressionSyntaxException or FilterLimitExceededException)
+        catch (QueryableException ex)
         {
-            context.Items[BindErrorKey] = ex.Message;
-            return ValueTask.FromResult<QuerySpec<T>?>(null);
+            throw new BadHttpRequestException(ex.Message, StatusCodes.Status400BadRequest, ex);
         }
     }
-
-    /// <summary>Chave de <c>HttpContext.Items</c> com a mensagem do erro de binding (ver <see cref="BindAsync"/>).</summary>
-    public const string BindErrorKey = "Queryable.BindError";
 }

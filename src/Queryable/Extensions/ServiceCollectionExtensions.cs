@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Queryable.DynamicFilter.Builders;
 using Queryable.DynamicFilter.Configuration;
 using Queryable.DynamicFilter.Core;
@@ -46,12 +47,22 @@ public static class ServiceCollectionExtensions
         ObterOuCriarRegistry(services);
         services.TryAddSingleton<IPropertyPathProvider, ReflectionPropertyPathProvider>();
 
-        // FilterLimits também é Singleton pela mesma razão: são tetos de segurança decididos na
-        // inicialização da aplicação, não por requisição. Instância nova e independente de
-        // FilterLimits.Default (o fallback usado por código estático sem acesso a DI, ver a
-        // documentação de FilterLimits.Default) — nunca a mesma referência, para que registrar
-        // aqui não tenha efeito colateral sobre esse fallback.
-        services.TryAddSingleton(new FilterLimits());
+        // FilterLimits vem do Options pattern (11.0): Configure<FilterLimits>(...) em qualquer ordem,
+        // inclusive a partir de IConfiguration, e um Singleton com o valor final para quem injeta
+        // FilterLimits direto. Instância independente de FilterLimits.Default.
+        services.AddOptions<FilterLimits>();
+        services.TryAddSingleton(sp => sp.GetRequiredService<IOptions<FilterLimits>>().Value);
+
+        // Os limites configurados chegam ao conversor JSON de FilterNode no MVC e no Minimal API sem
+        // registro manual (antes era AddQueryableFilterLimits à mão nas JsonOptions).
+        if (!services.Any(d => d.ServiceType == typeof(QueryableJsonOptionsMarker)))
+        {
+            services.AddSingleton<QueryableJsonOptionsMarker>();
+            services.AddOptions<Microsoft.AspNetCore.Mvc.JsonOptions>()
+                .Configure<FilterLimits>((o, limits) => o.JsonSerializerOptions.AddQueryableFilterLimits(limits));
+            services.AddOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>()
+                .Configure<FilterLimits>((o, limits) => o.SerializerOptions.AddQueryableFilterLimits(limits));
+        }
 
         services.TryAddScoped<IFilterBuilder, FilterBuilder>();
         services.TryAddScoped<ISortBuilder, SortBuilder>();
@@ -68,13 +79,11 @@ public static class ServiceCollectionExtensions
     /// compilação de uma árvore de filtro vinda de cliente externo.
     /// </summary>
     /// <remarks>
-    /// Registra o <see cref="FilterLimits"/> resultante como <c>Singleton</c>, resolvível por
-    /// <c>QuerySpecModelBinder&lt;T&gt;.BindModelAsync</c> via
-    /// <c>HttpContext.RequestServices</c> e injetado no construtor de <c>PagedQueryService</c>
-    /// (pacote EF Core). Chame esta sobrecarga <b>antes</b> de
-    /// <c>AddQueryableDynamicFilterEfCore()</c>: o registro usa <c>TryAddSingleton</c>, então se
-    /// o pacote EF Core já tiver registrado a instância padrão, esta configuração é ignorada
-    /// silenciosamente. Não afeta <see cref="FilterLimits.Default"/> — código
+    /// Equivale a <c>services.Configure&lt;FilterLimits&gt;(configure)</c> (Options pattern): pode ser
+    /// chamado várias vezes e em qualquer ordem em relação a <c>AddQueryableDynamicFilterEfCore()</c>.
+    /// O valor final fica disponível como <c>IOptions&lt;FilterLimits&gt;</c> e como
+    /// <see cref="FilterLimits"/> <c>Singleton</c>, e é aplicado também ao conversor JSON das
+    /// <c>JsonOptions</c> do MVC e do Minimal API. Não afeta <see cref="FilterLimits.Default"/> — código
     /// estático sem acesso a DI (uma chamada direta a <c>FilterExpressionParser.Parse</c> fora de
     /// um binder) continua validando contra os defaults. A porta JSON
     /// (<see cref="Queryable.DynamicFilter.Filtering.FilterNodeJsonConverter"/>) também usa os defaults, a menos
@@ -93,13 +102,9 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var limits = new FilterLimits();
-        configure(limits);
-
-        // Registrado antes de delegar para a sobrecarga sem parâmetros: TryAddSingleton não
-        // sobrescreve um descritor já existente para o mesmo ServiceType, então esta instância
-        // customizada vence a instância padrão que a sobrecarga abaixo tentaria registrar.
-        services.TryAddSingleton(limits);
+        // Options pattern: as configurações se acumulam, então a ordem em relação a
+        // AddQueryableDynamicFilterEfCore() deixou de importar (era armadilha na 10.x).
+        services.Configure(configure);
 
         return AddQueryableDynamicFilter(services);
     }
@@ -173,6 +178,22 @@ public static class ServiceCollectionExtensions
         ObterOuCriarRegistry(services).DefaultExposure = exposure;
         return services;
     }
+
+    /// <summary>
+    /// Registra <see cref="QueryableExceptionHandler"/> e o serviço de <c>ProblemDetails</c>: erro de
+    /// entrada da biblioteca vira <c>400</c> com <c>errorCode</c> e <c>field</c>. Ligue também
+    /// <c>app.UseExceptionHandler()</c> no pipeline.
+    /// </summary>
+    public static IServiceCollection AddQueryableProblemDetails(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddProblemDetails();
+        services.AddExceptionHandler<QueryableExceptionHandler>();
+        return services;
+    }
+
+    private sealed class QueryableJsonOptionsMarker;
 
     /// <summary>
     /// Devolve a instância de <see cref="QueryableConfigurationRegistry"/> já registrada em
