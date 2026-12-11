@@ -180,7 +180,7 @@ public class PagedQueryService : IPagedQueryService
             return pagePlusOne.ToPagedResultWithoutCount(spec.Page, spec.PageSize);
         }
 
-        int totalCount = await filtered.CountAsync(ct);
+        long totalCount = await filtered.LongCountAsync(ct);
 
         List<TDto> items = await querySpecApplier.ApplyPaged(filtered, spec)
             .Select(projection)

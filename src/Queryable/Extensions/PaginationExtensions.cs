@@ -1,20 +1,23 @@
-﻿using Queryable.DynamicFilter.Core;
+using Queryable.DynamicFilter.Core;
 
 namespace Queryable.DynamicFilter.Extensions;
 
+/// <summary>Montagem de <see cref="PagedResult{T}"/> a partir dos itens já buscados.</summary>
 public static class PaginationExtensions
 {
+    /// <summary>Monta a página com o total já contado.</summary>
     public static PagedResult<T> ToPagedResult<T>(
-        this List<T> items,
+        this IReadOnlyList<T> items,
         int page,
         int pageSize,
-        int totalCount
-    )
+        long totalCount)
     {
+        ArgumentNullException.ThrowIfNull(items);
+
         return new PagedResult<T>
         {
             Items = items,
-            Meta = new PageMeta()
+            Meta = new PageMeta
             {
                 TotalCount = totalCount,
                 Page = page,
@@ -24,25 +27,21 @@ public static class PaginationExtensions
     }
 
     /// <summary>
-    /// Monta a página sem contagem total (<c>SkipTotalCount</c>): <paramref name="items"/> deve ter
-    /// sido buscado com <c>Take(pageSize + 1)</c>. Se vier um item a mais, ele é descartado e
-    /// <see cref="PageMeta.HasNext"/> fica <c>true</c>.
+    /// Monta a página sem contagem total, a partir de até <c>pageSize + 1</c> itens: o item extra,
+    /// se veio, só indica que existe próxima página (<see cref="PageMeta.HasNext"/>) e é descartado.
     /// </summary>
     public static PagedResult<T> ToPagedResultWithoutCount<T>(
-        this List<T> items,
+        this IReadOnlyList<T> items,
         int page,
-        int pageSize
-    )
+        int pageSize)
     {
         ArgumentNullException.ThrowIfNull(items);
 
         bool hasNext = items.Count > pageSize;
-        if (hasNext)
-            items.RemoveRange(pageSize, items.Count - pageSize);
 
         return new PagedResult<T>
         {
-            Items = items,
+            Items = hasNext ? items.Take(pageSize).ToArray() : items,
             Meta = new PageMeta
             {
                 TotalCount = 0,
