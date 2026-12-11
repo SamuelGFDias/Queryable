@@ -10,7 +10,7 @@ public class PropertyPathProviderTests
     [Fact]
     public void GetPaths_DevolveMesmoConteudoQuePathExtension()
     {
-        IPropertyPathProvider provider = new ReflectionPropertyPathProvider();
+        IPropertyPathProvider provider = Exposicao.Tudo();
 
         Dictionary<string, IReadOnlyList<PropertyInfo>> esperado = PathExtension.BuildPropertyPaths<Produto>();
         IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> obtido = provider.GetPaths<Produto>();
@@ -24,7 +24,7 @@ public class PropertyPathProviderTests
     [Fact]
     public void GetPaths_MesmoTipoChamadoDuasVezes_DevolveMesmaInstancia()
     {
-        IPropertyPathProvider provider = new ReflectionPropertyPathProvider();
+        IPropertyPathProvider provider = Exposicao.Tudo();
 
         IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> primeira = provider.GetPaths<Produto>();
         IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> segunda = provider.GetPaths<Produto>();
@@ -35,7 +35,7 @@ public class PropertyPathProviderTests
     [Fact]
     public void GetPaths_TiposDiferentes_DevolveInstanciasDiferentes()
     {
-        IPropertyPathProvider provider = new ReflectionPropertyPathProvider();
+        IPropertyPathProvider provider = Exposicao.Tudo();
 
         IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> produto = provider.GetPaths<Produto>();
         IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> categoria = provider.GetPaths<Categoria>();
@@ -46,7 +46,7 @@ public class PropertyPathProviderTests
     [Fact]
     public void GetPaths_BuscaDeChave_ContinuaCaseInsensitive()
     {
-        IPropertyPathProvider provider = new ReflectionPropertyPathProvider();
+        IPropertyPathProvider provider = Exposicao.Tudo();
 
         IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> caminhos = provider.GetPaths<Produto>();
 
@@ -58,7 +58,7 @@ public class PropertyPathProviderTests
     [Fact]
     public void GetPaths_ChamadasConcorrentesParaMesmoTipo_NaoLancaEDevolveMesmaInstancia()
     {
-        IPropertyPathProvider provider = new ReflectionPropertyPathProvider();
+        IPropertyPathProvider provider = Exposicao.Tudo();
         var resultados = new IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>>[100];
 
         var exception = Record.Exception(() =>

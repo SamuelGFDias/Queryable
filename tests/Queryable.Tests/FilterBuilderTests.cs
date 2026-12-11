@@ -58,7 +58,7 @@ public class FilterBuilderTests
 
     private static List<Produto> Filtrar(IDictionary<string, string> filtros)
     {
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var predicate = builder.BuildPredicate<Produto>(filtros);
         return CriarProdutos().AsQueryable().Where(predicate).ToList();
     }
@@ -122,7 +122,7 @@ public class FilterBuilderTests
             new() { Nome = "DezEMeio", Preco = 10.5m }
         };
 
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var predicate = builder.BuildPredicate<Produto>(new Dictionary<string, string> { ["valor"] = "10.50" });
         List<Produto> resultado = produtos.AsQueryable().Where(predicate).ToList();
 
@@ -142,7 +142,7 @@ public class FilterBuilderTests
             new() { Nome = "C", Preco = 25.99m }
         };
 
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var predicate = builder.BuildPredicate<Produto>(new Dictionary<string, string> { [chave] = valor });
         List<Produto> resultado = produtos.AsQueryable().Where(predicate).ToList();
 
@@ -158,7 +158,7 @@ public class FilterBuilderTests
             new() { Nome = "Pesado", Peso = 1050.0 }
         };
 
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var predicate = builder.BuildPredicate<Produto>(new Dictionary<string, string> { ["peso"] = "1.50" });
         List<Produto> resultado = produtos.AsQueryable().Where(predicate).ToList();
 
@@ -176,7 +176,7 @@ public class FilterBuilderTests
             new() { Nome = "C", Preco = 1050m }
         };
 
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var predicate = builder.BuildPredicate<Produto>(new Dictionary<string, string> { ["valor__in"] = "10.5,20.25" });
         List<Produto> resultado = produtos.AsQueryable().Where(predicate).ToList();
 

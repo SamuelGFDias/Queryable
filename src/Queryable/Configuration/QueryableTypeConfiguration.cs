@@ -19,8 +19,10 @@ internal sealed class QueryableTypeConfiguration
         IReadOnlyList<IReadOnlyList<PropertyInfo>> ignoredPaths,
         bool onlyMapped,
         IReadOnlyDictionary<string, LambdaExpression> sortExpressions,
-        IReadOnlyList<SortKey>? defaultSort = null)
+        IReadOnlyList<SortKey>? defaultSort = null,
+        QueryableExposure? exposure = null)
     {
+        Exposure = exposure;
         DefaultSort = defaultSort ?? [];
         EntityType = entityType;
         MappedAliases = mappedAliases;
@@ -28,6 +30,9 @@ internal sealed class QueryableTypeConfiguration
         OnlyMapped = onlyMapped;
         SortExpressions = sortExpressions;
     }
+
+    /// <summary>Exposição sem <c>For(...)</c> definida para o tipo; <c>null</c> usa o padrão do registry.</summary>
+    public QueryableExposure? Exposure { get; }
 
     /// <summary>O tipo de entidade (<c>TEntity</c>) ao qual esta configuração se aplica.</summary>
     public Type EntityType { get; }

@@ -16,7 +16,7 @@ public class KeysetEfTests(SqliteInMemoryFixture fixture) : IClassFixture<Sqlite
 {
     private static PagedQueryService Servico(QueryableConfigurationRegistry? registry = null)
     {
-        var provider = new ReflectionPropertyPathProvider(registry ?? new QueryableConfigurationRegistry());
+        var provider = new ReflectionPropertyPathProvider(registry ?? Exposicao.RegistryTudo());
         var sort = new SortBuilder(provider);
         return new PagedQueryService(new QuerySpecApplier(new FilterBuilder(provider), sort), sort);
     }
@@ -47,7 +47,7 @@ public class KeysetEfTests(SqliteInMemoryFixture fixture) : IClassFixture<Sqlite
     [InlineData("ativo,nome", 2)]
     public async Task PercorrerTodasAsPaginas_DevolveTudoNaOrdem_SemPularNemRepetir(string sort, int pageSize)
     {
-        List<string> esperado = await new SortBuilder(new ReflectionPropertyPathProvider(new QueryableConfigurationRegistry()))
+        List<string> esperado = await new SortBuilder(new ReflectionPropertyPathProvider(Exposicao.RegistryTudo()))
             .ApplySort(fixture.Context.Produtos, sort).Select(p => p.Nome).ToListAsync();
 
         Assert.Equal(esperado, await PercorrerTudo(Servico(), sort, pageSize));
@@ -83,7 +83,7 @@ public class KeysetEfTests(SqliteInMemoryFixture fixture) : IClassFixture<Sqlite
     [Fact]
     public async Task SemSort_UsaDefaultSort()
     {
-        var registry = new QueryableConfigurationRegistry();
+        var registry = Exposicao.RegistryTudo();
         registry.Register(new OrdemPadrao());
 
         List<string> nomes = await PercorrerTudo(Servico(registry), null, 4);
@@ -117,7 +117,7 @@ public class KeysetEfTests(SqliteInMemoryFixture fixture) : IClassFixture<Sqlite
     [Fact]
     public async Task ServicoSemSortBuilder_LancaInvalidOperation()
     {
-        var provider = new ReflectionPropertyPathProvider(new QueryableConfigurationRegistry());
+        var provider = new ReflectionPropertyPathProvider(Exposicao.RegistryTudo());
         var servico = new PagedQueryService(new QuerySpecApplier(new FilterBuilder(provider), new SortBuilder(provider)));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>

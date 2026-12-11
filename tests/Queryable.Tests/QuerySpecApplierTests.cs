@@ -47,7 +47,7 @@ public class QuerySpecApplierTests
         }
     ];
 
-    private static QuerySpecApplier CriarApplier() => new(new FilterBuilder(), new SortBuilder());
+    private static QuerySpecApplier CriarApplier() => new(new FilterBuilder(Exposicao.Tudo()), new SortBuilder(Exposicao.Tudo()));
 
     [Fact]
     public void Apply_FilterPreenchido_PermiteOrReal()

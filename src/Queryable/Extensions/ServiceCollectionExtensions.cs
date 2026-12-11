@@ -162,6 +162,19 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
+    /// Define o que fica filtrável/ordenável sem <c>For(...)</c> nos tipos que não definem a própria
+    /// exposição. Padrão da 11.0: <see cref="QueryableExposure.RootScalars"/>. Passe
+    /// <see cref="QueryableExposure.All"/> para manter o comportamento da 10.x na aplicação inteira.
+    /// Encadeável com os demais <c>AddQueryable*</c>, em qualquer ordem.
+    /// </summary>
+    public static IServiceCollection AddQueryableDefaultExposure(this IServiceCollection services, QueryableExposure exposure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ObterOuCriarRegistry(services).DefaultExposure = exposure;
+        return services;
+    }
+
+    /// <summary>
     /// Devolve a instância de <see cref="QueryableConfigurationRegistry"/> já registrada em
     /// <paramref name="services"/> (como instância de singleton), ou cria e registra uma nova.
     /// Garante que <c>AddQueryableDynamicFilter</c>, <c>AddQueryableConfiguration</c> e

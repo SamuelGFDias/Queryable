@@ -26,6 +26,19 @@ public static class PathExtension
     /// <see cref="IEnumerable"/>, exceto <see cref="string"/>. Centralizada para os três não
     /// divergirem (issue #2).
     /// </summary>
+    /// <summary>
+    /// Tipo escalar para fins de exposição padrão (<c>QueryableExposure.RootScalars</c>): primitivos,
+    /// <c>string</c>, <c>decimal</c>, datas/horas, <c>Guid</c>, enums e os anuláveis deles.
+    /// </summary>
+    internal static bool IsScalarType(Type type)
+    {
+        Type t = Nullable.GetUnderlyingType(type) ?? type;
+        return t.IsPrimitive || t.IsEnum
+            || t == typeof(string) || t == typeof(decimal) || t == typeof(Guid)
+            || t == typeof(DateTime) || t == typeof(DateTimeOffset) || t == typeof(TimeSpan)
+            || t == typeof(DateOnly) || t == typeof(TimeOnly);
+    }
+
     internal static bool IsCollectionType(Type type) =>
         type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
 

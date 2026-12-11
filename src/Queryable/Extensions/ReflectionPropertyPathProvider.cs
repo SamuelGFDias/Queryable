@@ -89,6 +89,17 @@ public sealed class ReflectionPropertyPathProvider : IPropertyPathProvider
         Dictionary<string, IReadOnlyList<PropertyInfo>> automatico = PathExtension.BuildPropertyPaths<T>();
 
         QueryableTypeConfiguration? config = _registry?.GetConfiguration(typeof(T));
+
+        // Exposição segura por padrão (11.0): sem ExposeAll()/Expose(All) no tipo ou no registry, o
+        // mapa automático fica só com os escalares da raiz. Navegações e coleções só entram por For(...).
+        QueryableExposure exposicao = config?.Exposure ?? _registry?.DefaultExposure ?? QueryableExposure.RootScalars;
+        if (exposicao == QueryableExposure.RootScalars)
+        {
+            foreach (string alias in automatico.Where(par => par.Value.Count != 1 || !PathExtension.IsScalarType(par.Value[0].PropertyType))
+                         .Select(par => par.Key).ToList())
+                automatico.Remove(alias);
+        }
+
         if (config is null)
             return automatico;
 

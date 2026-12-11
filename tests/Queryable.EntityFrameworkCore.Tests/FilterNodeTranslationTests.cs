@@ -18,7 +18,7 @@ namespace Queryable.EntityFrameworkCore.Tests;
 public class FilterNodeTranslationTests : IClassFixture<SqliteInMemoryFixture>
 {
     private readonly SqliteInMemoryFixture _fixture;
-    private readonly FilterBuilder _builder = new();
+    private readonly FilterBuilder _builder = new(Exposicao.Tudo());
 
     public FilterNodeTranslationTests(SqliteInMemoryFixture fixture)
     {

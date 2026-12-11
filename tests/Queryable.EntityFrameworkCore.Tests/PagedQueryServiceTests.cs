@@ -23,7 +23,7 @@ public class PagedQueryServiceTests : IClassFixture<SqliteInMemoryFixture>
     public PagedQueryServiceTests(SqliteInMemoryFixture fixture)
     {
         _fixture = fixture;
-        _service = new PagedQueryService(new QuerySpecApplier(new FilterBuilder(), new SortBuilder()));
+        _service = new PagedQueryService(new QuerySpecApplier(new FilterBuilder(Exposicao.Tudo()), new SortBuilder(Exposicao.Tudo())));
     }
 
     private IQueryable<Produto> Produtos => _fixture.Context.Produtos;

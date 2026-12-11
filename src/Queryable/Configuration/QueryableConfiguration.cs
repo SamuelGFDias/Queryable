@@ -35,6 +35,7 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
     private readonly List<QueryableSortExpressionBuilder<TEntity>> _buildersOrdenacao = [];
     private readonly List<SortKey> _ordenacaoPadrao = [];
     private bool _somenteMapeados;
+    private QueryableExposure? _exposicao;
 
     /// <summary>
     /// Inicia a configuração de um caminho de propriedades a partir de um seletor, ex.:
@@ -80,6 +81,20 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
     /// sem configuração fluente própria, não são afetados.
     /// </summary>
     protected void OnlyMapped() => _somenteMapeados = true;
+
+    /// <summary>
+    /// Torna endereçável sem <c>For(...)</c> toda propriedade pública de <typeparamref name="TEntity"/>,
+    /// inclusive navegações aninhadas e coleções — o comportamento padrão da 10.x. Sem esta chamada,
+    /// vale <see cref="QueryableConfigurationRegistry.DefaultExposure"/> (por padrão, só os escalares
+    /// da raiz).
+    /// </summary>
+    protected void ExposeAll() => _exposicao = QueryableExposure.All;
+
+    /// <summary>
+    /// Define o que fica endereçável sem <c>For(...)</c> para <typeparamref name="TEntity"/>,
+    /// sobrepondo <see cref="QueryableConfigurationRegistry.DefaultExposure"/>.
+    /// </summary>
+    protected void Expose(QueryableExposure exposure) => _exposicao = exposure;
 
     /// <summary>
     /// Inicia a configuração de uma expressão de ordenação composta (ex.:
@@ -191,6 +206,7 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
             _caminhosIgnorados.ToList(),
             _somenteMapeados,
             new Dictionary<string, LambdaExpression>(_expressoesOrdenacao, StringComparer.OrdinalIgnoreCase),
-            _ordenacaoPadrao.ToList());
+            _ordenacaoPadrao.ToList(),
+            _exposicao);
     }
 }

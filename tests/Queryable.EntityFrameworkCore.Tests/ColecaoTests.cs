@@ -31,7 +31,7 @@ public class ColecaoTests : IClassFixture<SqliteInMemoryFixture>
     public ColecaoTests(SqliteInMemoryFixture fixture)
     {
         _fixture = fixture;
-        var registry = new QueryableConfigurationRegistry();
+        var registry = Exposicao.RegistryTudo();
         registry.Register(new CategoriaConfig());
         var provider = new ReflectionPropertyPathProvider(registry);
         _service = new PagedQueryService(new QuerySpecApplier(new FilterBuilder(provider), new SortBuilder(provider)));

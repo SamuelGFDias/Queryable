@@ -86,7 +86,7 @@ public class QueryableConfigurationTests
     private static IPropertyPathProvider CriarProvider<TEntity>(QueryableConfiguration<TEntity> configuracao)
         where TEntity : class
     {
-        var registry = new QueryableConfigurationRegistry();
+        var registry = Exposicao.RegistryTudo();
         registry.Register(configuracao);
         return new ReflectionPropertyPathProvider(registry);
     }
@@ -123,7 +123,7 @@ public class QueryableConfigurationTests
     [Fact]
     public void AliasConfigurado_SobrescreveEntradaAutomaticaDeMesmoAlias()
     {
-        var providerSemConfig = new ReflectionPropertyPathProvider();
+        var providerSemConfig = Exposicao.Tudo();
         var automatico = providerSemConfig.GetPaths<Produto>();
         Assert.Equal(new[] { "Categoria" }, automatico["categoria"].Select(p => p.Name).ToArray());
 
@@ -162,7 +162,7 @@ public class QueryableConfigurationTests
     [Fact]
     public void OnlyMapped_PropriedadeSensivelNaoMapeada_DeixaDeSerConsultavel()
     {
-        var registry = new QueryableConfigurationRegistry();
+        var registry = Exposicao.RegistryTudo();
         registry.Register(new ProdutoConfigOnlyMapped());
         var provider = new ReflectionPropertyPathProvider(registry);
         var filterBuilder = new FilterBuilder(provider);

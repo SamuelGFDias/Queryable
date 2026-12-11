@@ -20,7 +20,7 @@ public class QuantificadorTests
 
     private static int[] Ids(FilterNode filtro, FilterBuilder? builder = null) =>
         Categorias().AsQueryable()
-                    .Where((builder ?? new FilterBuilder()).BuildPredicate<Categoria>(filtro))
+                    .Where((builder ?? new FilterBuilder(Exposicao.Tudo())).BuildPredicate<Categoria>(filtro))
                     .Select(c => c.Id).ToArray();
 
     private static int[] Ids(string expressao) => Ids(FilterExpressionParser.Parse(expressao));
@@ -111,7 +111,7 @@ public class QuantificadorTests
     [Fact]
     public void Compilador_CampoInternoResolvidoNoTipoDoItem_ComConfiguracaoDoItem()
     {
-        var registry = new QueryableConfigurationRegistry();
+        var registry = Exposicao.RegistryTudo();
         registry.Register(new ProdutoSomenteNome());
         var builder = new FilterBuilder(new ReflectionPropertyPathProvider(registry));
 

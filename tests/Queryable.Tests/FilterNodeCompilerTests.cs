@@ -52,7 +52,7 @@ public class FilterNodeCompilerTests
 
     private static List<Produto> Filtrar(FilterNode filter)
     {
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var predicate = builder.BuildPredicate<Produto>(filter);
         return CriarProdutos().AsQueryable().Where(predicate).ToList();
     }
@@ -171,7 +171,7 @@ public class FilterNodeCompilerTests
     [Fact]
     public void BuildPredicate_QueryParamsEFilterNulo_DelegaParaSobrecargaDeDicionario()
     {
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var queryParams = new Dictionary<string, string> { ["ativo"] = "true" };
 
         var predicate = builder.BuildPredicate<Produto>(queryParams, filter: null);
@@ -184,7 +184,7 @@ public class FilterNodeCompilerTests
     [Fact]
     public void BuildPredicate_QueryParamsEFilterPreenchidos_CombinamPorAnd()
     {
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var queryParams = new Dictionary<string, string> { ["ativo"] = "true" };
         var filter = new FilterGroup(FilterLogic.Or,
         [
@@ -203,7 +203,7 @@ public class FilterNodeCompilerTests
     [Fact]
     public void BuildPredicate_QueryParamsVazioEFilterPreenchido_ResultadoIgualAoFilterIsolado()
     {
-        var builder = new FilterBuilder();
+        var builder = new FilterBuilder(Exposicao.Tudo());
         var filter = new FilterCondition("categoria.nome", "eq", "Papelaria");
 
         var predicate = builder.BuildPredicate<Produto>(new Dictionary<string, string>(), filter);
