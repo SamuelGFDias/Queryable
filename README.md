@@ -57,6 +57,9 @@ EF Core — já chama `AddQueryableDynamicFilter()` internamente e adiciona `IPa
 using Queryable.EntityFrameworkCore.Extensions;
 
 builder.Services.AddQueryableDynamicFilterEfCore();
+
+// ou, com limites de segurança customizados (ver "Limites de segurança"):
+builder.Services.AddQueryableDynamicFilterEfCore(limits => limits.MaxPageSize = 200);
 ```
 
 Se você vai usar o **Caminho A** (binding automático de `QuerySpec<T>` a partir da query string, veja abaixo), registre também o model binder:
@@ -85,7 +88,12 @@ Formato de cada filtro: `campo__operador=valor`. Sem o sufixo `__operador` (ex.:
 | `gte` | Maior ou igual |
 | `lte` | Menor ou igual |
 | `contains` | Contém — apenas para `string` |
+| `startswith` | Começa com — apenas para `string` |
+| `endswith` | Termina com — apenas para `string` |
+| `icontains`, `istartswith`, `iendswith` | Iguais aos três acima, ignorando maiúsculas/minúsculas (`LOWER(...)` no SQL) |
 | `in` | Pertence a uma lista separada por vírgula |
+| `nin` | Não pertence à lista (`NOT IN`) |
+| `isnull` | `isnull=true` (é nulo) ou `isnull=false` (não é nulo) — só em campos anuláveis |
 
 Propriedades aninhadas usam ponto: `categoria.nome`. Ordenação usa `sort`, com `-` para descendente e vírgula para múltiplos campos. Paginação usa `page` e `pageSize`; `skipTotalCount=true` pula o `COUNT`.
 
@@ -95,6 +103,9 @@ GET /api/produtos?valor__gte=100&valor__lte=1000
 GET /api/produtos?nome__contains=notebook
 GET /api/produtos?categoria.nome__eq=Perifericos
 GET /api/produtos?categoriaId__in=1,2,3
+GET /api/produtos?categoriaId__nin=4,5
+GET /api/produtos?nome__istartswith=note
+GET /api/produtos?nomeSocial__isnull=false
 GET /api/produtos?sort=-valor,nome
 GET /api/produtos?page=2&pageSize=20
 GET /api/produtos?ativo=true&categoria.nome__contains=tech&valor__gt=50&sort=-criadoEm,nome&page=1&pageSize=10
@@ -167,7 +178,24 @@ public class ProdutoQueryConfiguration : QueryableConfiguration<Produto>
 }
 ```
 
-As chamadas a `For(...)`, `Ignore(...)` e `OnlyMapped()` devem ocorrer no construtor da classe derivada — a configuração roda uma única vez, na inicialização da aplicação.
+### Ordenação padrão: `DefaultSort(...)`
+
+Sem `sort` na requisição, a biblioteca ordena por `OrderBy(x => 0)` — o suficiente para `Skip`/`Take` serem aceitos, mas sem ordem estável entre páginas. `DefaultSort(...)` declara a ordenação usada quando o cliente não pede nenhuma, uma chamada por chave, na ordem:
+
+```csharp
+public class ProdutoQueryConfiguration : QueryableConfiguration<Produto>
+{
+    public ProdutoQueryConfiguration()
+    {
+        DefaultSort(p => p.CriadoEm, descending: true);
+        DefaultSort(p => p.Id); // desempate por chave única
+    }
+}
+```
+
+Com `sort` na requisição, o `DefaultSort` é ignorado (o `sort` do cliente vale sozinho). Isso substitui o padrão antigo de ordenação condicional dentro do `afterSpec` (ver [Armadilha: ordenação em `ApplyFilterPaginatedAsync`](#armadilha-ordenação-em-applyfilterpaginatedasync)). A expressão é qualquer cadeia de propriedades ou cálculo que o provider traduza, e não precisa ser filtrável nem ordenável pelo cliente.
+
+As chamadas a `For(...)`, `Ignore(...)`, `OnlyMapped()` e `DefaultSort(...)` devem ocorrer no construtor da classe derivada — a configuração roda uma única vez, na inicialização da aplicação.
 
 ### Filtrar ou ordenar pela quantidade de itens de uma coleção
 
@@ -306,6 +334,17 @@ public class ProdutosController(AppDbContext context, IQuerySpecApplier querySpe
 
 `IQuerySpecApplier.Apply` aplica filtro (`Where`) e ordenação (`OrderBy`/`ThenBy`), mas ainda não pagina. `ApplyPaged` aplica `Skip`/`Take`. A contagem (`CountAsync`) precisa acontecer **entre os dois** — sobre o resultado de `Apply`, antes de `ApplyPaged` — porque `ApplyPaged` já corta o conjunto para o tamanho de uma página; contar depois dele daria o total da página atual, não o total do conjunto filtrado.
 
+### Minimal API
+
+`QuerySpec<T>` implementa `BindAsync`, então um parâmetro `QuerySpec<T>` num endpoint de Minimal API é montado da query string sem registrar nada (mesmas regras e mesmos `FilterLimits` do DI que o model binder do MVC):
+
+```csharp
+app.MapGet("/produtos", (QuerySpec<Produto> spec, AppDbContext db, IPagedQueryService paged, CancellationToken ct) =>
+    paged.ApplyFilterPaginatedAsync<Produto, ProdutoDto>(db.Produtos, spec, ct: ct));
+```
+
+Erro de sintaxe em `filter=` ou limite excedido faz o binding falhar e o framework responde `400`. A mensagem do erro fica em `HttpContext.Items[QuerySpec<T>.BindErrorKey]`, para quem quiser devolvê-la num `ProblemDetails` (em Development, o framework lança `BadHttpRequestException`; ver o tratamento em `samples/Queryable.Sample.Api/Program.cs`). Erros que só aparecem ao aplicar o spec (campo inexistente, valor inválido) seguem a regra de [Códigos de erro](#códigos-de-erro).
+
 ## Caminho B — `RequestQuery` + `IPagedQueryService` (recomendado com EF Core)
 
 Requer o pacote `Queryable.DynamicFilter.EntityFrameworkCore`. `RequestQuery` é um modelo achatado — mais fácil de expor em Swagger/OpenAPI do que um `Dictionary<string, string>` — que a biblioteca converte internamente em `QuerySpec<T>`:
@@ -379,11 +418,20 @@ public class ProdutosController(AppDbContext context, IPagedQueryService pagedQu
 
 A consulta roda com `AsNoTracking` automaticamente. `afterSpec` é uma transformação opcional aplicada **depois** do filtro/ordenação (`Apply`) e **antes** da contagem e da paginação — útil para `Include` adicionais ou regras de segurança (multi-tenant, escopo do usuário logado) que não fazem sentido expor como filtro de query string.
 
-`SkipTotalCount` (em `RequestQuery` ou diretamente em `QuerySpec<T>`) pula o `CountAsync` e retorna `TotalCount = 0`. Vale usar em listagens de alto volume onde o `COUNT` é caro e o cliente não precisa saber o total (ex.: scroll infinito).
+`SkipTotalCount` (em `RequestQuery` ou diretamente em `QuerySpec<T>`) pula o `CountAsync` e retorna `TotalCount = 0`. Vale usar em listagens de alto volume onde o `COUNT` é caro e o cliente não precisa saber o total (ex.: scroll infinito). Nesse modo o serviço busca **um item a mais** que o tamanho da página para preencher `Meta.HasNext` corretamente (o item extra não volta na resposta); `TotalPages` fica `0`.
+
+Já tem um `QuerySpec<T>` montado (por exemplo, vindo de `[FromQuery] QuerySpec<T>` do Caminho A)? `ApplyFilterPaginatedAsync` também aceita `QuerySpec<TEntity>` no lugar de `RequestQuery`, com projeção explícita ou via `IProjectable`:
+
+```csharp
+public async Task<IActionResult> Get([FromQuery] QuerySpec<Produto> spec, CancellationToken ct)
+    => Ok(await pagedQueryService.ApplyFilterPaginatedAsync(db.Produtos, spec, ProdutoProjections.ToDto, ct: ct));
+```
 
 ### Armadilha: ordenação em `ApplyFilterPaginatedAsync`
 
 > **Isso custa horas de depuração se não for lido antes.** `QuerySpecApplier.Apply` (chamado internamente por `ApplyFilterPaginatedAsync`, antes de `afterSpec`) sempre termina em `SortBuilder.ApplySort`. Sem `sort` no `RequestQuery`/`QuerySpec<T>`, `ApplySort` devolve `query.OrderBy(x => 0)` — **`OrderBy`, não `ThenBy`.** `OrderBy` descarta qualquer ordenação já aplicada à `query` antes.
+
+> **Desde a 10.13.0, o jeito recomendado é `DefaultSort(...)` na configuração fluent** (ver [Ordenação padrão](#ordenação-padrão-defaultsort)): ele é aplicado no lugar do `OrderBy(x => 0)` quando não há `sort`, sem `afterSpec`. O que segue continua valendo para quem ainda ordena no `afterSpec`.
 
 Consequências práticas:
 
@@ -400,6 +448,31 @@ afterSpec: q => string.IsNullOrWhiteSpace(request.Sort)
 4. **`IQuerySpecApplier.Apply` declara retorno `IQueryable<T>`, mas o valor devolvido em runtime é sempre um `IOrderedQueryable<T>`** (produzido por `ApplySort`). Por isso `afterSpec` recebe `IQueryable<T>` — não `IOrderedQueryable<T>` — e não dá para encadear `ThenBy` ali sem um cast explícito para `IOrderedQueryable<T>` primeiro.
 
 Para ordenação padrão **composta** (mais de um campo, ex.: `nomeExibicao` seguido de `criadoem`), o mesmo padrão condicional acima dispensa o `switch` manual sobre o valor de `Sort`: declare a expressão uma vez com `ForSort(...).As(...)` (ver [Filtrar ≠ ordenar](#filtrar--ordenar-filteronly-sortonly-e-forsort)) e deixe o cliente pedi-la por nome; quando o cliente não manda `sort`, o jeito mais simples de aplicar o mesmo default é fixar `Sort = "nomeExibicao"` como valor inicial do `RequestQuery` (em vez de condicional dentro de `afterSpec`) — o próprio `SortBuilder` resolve o alias contra `GetSortExpressions<T>()`. **Em qualquer um dos dois casos, lembre que o fallback `OrderBy(x => 0)` descarta qualquer ordenação anterior silenciosamente — sem erro, sem exceção, a listagem só perde a ordem esperada**, então uma ordenação padrão nunca deve depender de ficar "pendurada" na `query` antes de `Apply`/`ApplyFilterPaginatedAsync`.
+
+## Paginação por cursor (keyset)
+
+`Skip(n)` fica mais lento quanto mais funda a página, e itens inseridos ou removidos entre duas requisições fazem a listagem pular ou repetir linhas. Para listas longas e rolagem infinita, a paginação por cursor começa a próxima página **depois do último item** da anterior, com um `WHERE` sobre as chaves de ordenação:
+
+```csharp
+app.MapGet("/produtos/cursor", (QuerySpec<Produto> spec, AppDbContext db, IPagedQueryService paged, CancellationToken ct) =>
+    paged.ApplyFilterKeysetAsync<Produto, ProdutoDto>(db.Produtos, spec, ct: ct));
+```
+
+```http
+GET /produtos/cursor?ativo=true&sort=-criadoEm,id&pageSize=20
+GET /produtos/cursor?ativo=true&sort=-criadoEm,id&pageSize=20&after=WyIyMDI0LTA0LTAxVDAwOjAwOjAwIiw0XQ
+```
+
+A resposta é um `KeysetPage<T>`: `items`, `nextCursor` (passe em `after` para a próxima página; `null` na última), `hasNext` e `pageSize`. Não há `COUNT` nem número de página. O mesmo filtro e o mesmo `sort` precisam acompanhar o `after` em todas as páginas.
+
+Regras:
+
+- **A ordenação precisa terminar numa chave única** (`sort=-criadoEm,id`), senão itens com o mesmo valor na fronteira entre páginas podem ser pulados. Sem `sort`, vale o `DefaultSort(...)` configurado; sem nenhum dos dois, o método lança `InvalidOperationException`.
+- As chaves não podem ser nulas. Tipos aceitos: `string`, `bool`, enums, números, `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly` e `TimeSpan`.
+- O cursor é um JSON em base64url com os valores das chaves do último item. Ele não é assinado: o cliente consegue ler e alterar, mas só desloca o ponto de partida sobre o mesmo filtro. Cursor malformado é erro de entrada (`ArgumentException`, código `invalid_value`, campo `after`).
+- `after` é chave reservada na query string (não vira filtro) e existe também em `RequestQuery.After`.
+- Fora do EF Core, `KeysetPagination.Apply(query, keys, after)` e `KeysetPagination.EncodeCursor(...)` (núcleo) fazem o mesmo trabalho sobre qualquer `IQueryable<T>`, com as chaves vindas de `ISortBuilder.ResolveSortKeys<T>(sort)`.
+- `PagedQueryService` instanciado à mão precisa do construtor que recebe `ISortBuilder` para suportar cursor; resolvido pelo DI, já recebe.
 
 ## `IProjectable<TEntity, TSelf>` — projeção sem repetir a expressão
 
@@ -641,11 +714,38 @@ Qualquer erro de sintaxe (parêntese ou aspas não fechados, palavra-chave sem a
 
 **Combinação com a árvore JSON:** em `RequestQuery`, `Filter` (árvore JSON) e `FilterExpression` (mini-linguagem) podem ser preenchidos ao mesmo tempo. Se só um dos dois vier preenchido, `QuerySpec<T>.Filter` recebe esse valor sem alteração; se os dois vierem preenchidos, o predicado final é o `AND` dos dois — `FilterGroup(FilterLogic.And, [Filter, filtro-da-expressão])`, nunca um sobrescreve o outro. `RequestQueryExtensions.ToQuerySpec<T>()` faz essa combinação.
 
+## Filtros sobre coleções: `any` e `all`
+
+Para filtrar a entidade pelos itens de uma coleção (ex.: categorias que têm algum produto ativo), as duas portas de filtro composto aceitam quantificadores. O EF Core traduz para `EXISTS`/`NOT EXISTS`.
+
+Na mini-linguagem, `colecao any (condição)` e `colecao all (condição)`. Os campos dentro dos parênteses são do **item** da coleção, com as mesmas regras de exposição da configuração do tipo do item:
+
+```http
+GET /api/categorias?filter=produtos any (ativo=true and preco__gte=100)
+GET /api/categorias?filter=produtos all (ativo=true)
+GET /api/categorias?filter=produtos any
+GET /api/categorias?filter=not (produtos any (ativo=false))
+```
+
+`any` sem condição significa "a coleção tem pelo menos um item". `all` exige condição. `any`/`all` só são palavras especiais logo depois de um nome de campo, então `nome=any` continua sendo um filtro comum.
+
+Em JSON, o nó tem `collection` e `any` ou `all`:
+
+```json
+{ "collection": "produtos", "any": { "field": "ativo", "value": "true" } }
+{ "collection": "produtos", "all": { "logic": "or", "children": [ ... ] } }
+{ "collection": "produtos", "any": null }
+```
+
+> **Atenção, `all` em coleção vazia é verdadeiro.** É a regra da lógica (e do SQL `NOT EXISTS`): uma categoria sem produtos satisfaz `produtos all (ativo=true)`. Se a intenção é "tem produtos e todos são ativos", combine: `produtos any and produtos all (ativo=true)`.
+
+Quantificadores podem ser aninhados (`pedidos any (itens any (quantidade__gt=10))`) até `FilterLimits.MaxQuantifierDepth` (default 2). A propriedade da coleção precisa estar exposta para filtro no tipo raiz.
+
 ## Limites de segurança de filtros compostos
 
 As duas portas acima (JSON via `Filter` e mini-linguagem via `filter`/`FilterExpression`) aceitam uma expressão booleana arbitrária vinda de um cliente externo — na prática, um pequeno "programa" que o servidor concorda em executar. Sem teto, uma árvore muito aninhada ou com centenas de nós faz o compilador `FilterNode → Expression` montar uma `Expression` gigante e o banco planejar um `WHERE` desproporcional — negação de serviço tanto na aplicação (tempo/memória de montagem) quanto no banco (tempo de planejamento/execução da query). Não é preciso má-fé: um frontend com bug montando a expressão dentro de um laço já é suficiente.
 
-`FilterLimits` (`Queryable.Filtering`) define cinco tetos, todos com default:
+`FilterLimits` (`Queryable.Filtering`) define estes tetos, todos com default:
 
 | Limite | Default | O que protege |
 | --- | --- | --- |
@@ -654,6 +754,8 @@ As duas portas acima (JSON via `Filter` e mini-linguagem via `filter`/`FilterExp
 | `MaxExpressionLength` | `4096` | Tamanho, em caracteres, da string de entrada da mini-linguagem — verificado antes de tokenizar. |
 | `MaxInItems` | `200` | Quantidade de itens na lista CSV de uma condição com `operator: "in"`. |
 | `MaxPageSize` | `1000` | Volume da página: `PageSize` acima disso é rejeitado. Os quatro anteriores protegem a *complexidade* do filtro; este protege o *tamanho da resposta*. |
+| `MaxSortFields` | `10` | Campos em `sort` (`sort=nome,-preco` tem 2). Sem teto, uma lista arbitrária vira um `ORDER BY` arbitrário. Verificado junto com `MaxPageSize`. |
+| `MaxQuantifierDepth` | `2` | Aninhamento de `any`/`all` (cada nível vira uma subconsulta correlacionada). |
 
 ### Como configurar
 
@@ -685,13 +787,48 @@ Em `RequestQuery`, `Filter` (árvore JSON) e `FilterExpression` (mini-linguagem)
 
 ### O erro
 
-Um limite violado lança `FilterLimitExceededException` (`Queryable.Filtering`), especialização de `ArgumentException`. Expõe `Limit` (`FilterLimitKind`: `MaxDepth`, `MaxNodes`, `MaxExpressionLength`, `MaxInItems` ou `MaxPageSize`), `Found` (o valor efetivamente encontrado) e `Allowed` (o teto configurado), além da mensagem já com os números embutidos.
+Um limite violado lança `FilterLimitExceededException` (`Queryable.Filtering`), especialização de `ArgumentException`. Expõe `Limit` (`FilterLimitKind`: `MaxDepth`, `MaxNodes`, `MaxExpressionLength`, `MaxInItems`, `MaxPageSize`, `MaxSortFields` ou `MaxQuantifierDepth`), `Found` (o valor efetivamente encontrado) e `Allowed` (o teto configurado), além da mensagem já com os números embutidos.
 
 ### Resposta HTTP: 400 em vez de 500
 
 `QuerySpecModelBinder<T>.BindModelAsync` (o binder usado por `[FromQuery] QuerySpec<T>`, Caminho A) captura `FilterExpressionSyntaxException` e `FilterLimitExceededException` e as converte em `ModelState`/`ModelBindingResult.Failed()` — com `[ApiController]`, isso vira automaticamente um `400` com a mensagem do erro, em vez do `500` não tratado que a exceção produziria antes. Essa é uma mudança de comportamento em relação às versões anteriores, onde erro de sintaxe da mini-linguagem e (agora) erro de limite escapavam como exceção não capturada.
 
 Essa conversão para 400 é específica do binder — o método estático `QuerySpecModelBinder<T>.BuildSpec` continua **lançando** as duas exceções (é assim que fica testável sem infraestrutura web), e `RequestQueryExtensions.ToQuerySpec<T>()` (Caminho B, chamado manualmente dentro da ação do controller) também lança normalmente. Se você chama `ToQuerySpec<T>()` você mesmo dentro de uma ação, sem um middleware de exceção global, o mesmo erro ainda vira 500.
+
+## Códigos de erro
+
+Todo erro de entrada do cliente é `ArgumentException` (ou derivada), então um único tratamento na borda HTTP cobre tudo. Para não depender do texto da mensagem (que está em português e pode mudar), cada erro carrega um **código estável** e, quando há, o campo envolvido:
+
+```csharp
+using Queryable;
+
+app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+{
+    Exception? error = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+    if (error is ArgumentException ex && ex.GetQueryableErrorCode() is { } code)
+    {
+        await Results.Problem(
+            title: "Consulta inválida",
+            detail: ex.Message,
+            statusCode: StatusCodes.Status400BadRequest,
+            extensions: new Dictionary<string, object?> { ["errorCode"] = code, ["field"] = ex.GetQueryableField() })
+            .ExecuteAsync(context);
+    }
+}));
+```
+
+| Código (`QueryableErrorCodes`) | Quando |
+| --- | --- |
+| `field_not_filterable` | Filtro por campo inexistente ou não exposto |
+| `field_not_sortable` | `sort` por campo inexistente ou não exposto |
+| `collection_not_scalar` | Coleção usada como valor escalar em filtro ou ordenação |
+| `invalid_value` | Valor que não converte para o tipo do campo; cursor inválido |
+| `invalid_query_filter` | `RequestQuery.QueryFilter` malformado |
+| `filter_syntax` | Erro de sintaxe na mini-linguagem (`FilterExpressionSyntaxException`) |
+| `limit_exceeded` | Limite de `FilterLimits` excedido (`FilterLimitExceededException`) |
+| `page_out_of_range` | `page` grande a ponto de estourar o deslocamento |
+
+`GetQueryableErrorCode()` e `GetQueryableField()` são extensões de `Exception` (namespace `Queryable`) e devolvem `null` para exceções que não vieram da biblioteca. `FilterExpressionSyntaxException` e `FilterLimitExceededException` derivam de `QueryableException`, que expõe `ErrorCode` e `Field` como propriedades. Na 10.x os demais erros continuam sendo `ArgumentException` exata, com o código em `Exception.Data`, para não quebrar quem compara o tipo exato; na 11.0 todos passam a ser `QueryableException`.
 
 ### Levando os limites configurados ao conversor JSON
 
@@ -716,25 +853,38 @@ O `FilterLimits` injetado no `Configure` é o mesmo `Singleton` registrado por `
 
 Quem consome o `FilterLimits` registrado no container: `QuerySpecModelBinder<T>.BindModelAsync` (via `HttpContext.RequestServices`) e `PagedQueryService` do pacote EF Core (via injeção de construtor, repassado a `ToQuerySpec<T>(limits)`). Se você chama `RequestQueryExtensions.ToQuerySpec<T>()` manualmente, passe o `FilterLimits` resolvido do DI — sem o argumento, o método usa `FilterLimits.Default`.
 
-**Ordem de registro importa:** `AddQueryableDynamicFilterEfCore()` chama internamente `AddQueryableDynamicFilter()` sem parâmetros, que registra os defaults com `TryAddSingleton`. Chame `AddQueryableDynamicFilter(limits => ...)` **antes** de `AddQueryableDynamicFilterEfCore()`; na ordem inversa a configuração é ignorada silenciosamente e a aplicação opera com os defaults.
+**Ordem de registro importa:** `AddQueryableDynamicFilterEfCore()` chama internamente `AddQueryableDynamicFilter()` sem parâmetros, que registra os defaults com `TryAddSingleton`. O jeito mais simples é usar `AddQueryableDynamicFilterEfCore(limits => ...)` (desde a 10.13.0), que registra os limites e o serviço de uma vez. Se preferir chamadas separadas, chame `AddQueryableDynamicFilter(limits => ...)` **antes** de `AddQueryableDynamicFilterEfCore()`; na ordem inversa a configuração é ignorada silenciosamente e a aplicação opera com os defaults.
 
 ## Limitações e armadilhas conhecidas
 
 - **Navegação bidirecional é segura; coleções não são navegáveis; há teto de profundidade.** `PathExtension.BuildPropertyPaths<T>` tem três guardas contra o mapeamento explodir: (1) **guarda de coleção** — uma propriedade cujo tipo implementa `IEnumerable` (e não é `string`) continua entrando no mapa de aliases, mas a recursão não desce dentro dela; isso elimina o vetor clássico de recursão infinita em navegação bidirecional de EF Core (`Produto.Categoria` / `Categoria.Produtos`) e também os aliases lixo que antes vinham de `List<T>` (`.capacity`, `.count`, `.item`); (2) **guarda de ciclo por caminho** — um tipo já presente no caminho atual não é reentrado, mas isso vale só por caminho, não globalmente, de propósito: ramos irmãos do mesmo tipo (ex.: `Pedido.EnderecoEntrega` e `Pedido.EnderecoCobranca`, ambos `Endereco`) continuam os dois mapeados; (3) **limite de profundidade** — `MaxDepth = 5` níveis de aninhamento, além disso o mapeamento simplesmente para de descer. Na prática, isso significa que `Produto.Categoria` e `Categoria.Produtos` coexistindo não quebra mais nada, mas também que não dá para filtrar *através* de uma coleção (`categoria.produtos.nome` não é endereçável — só o que estiver até 5 níveis de navegação simples de profundidade). Usar a própria propriedade de coleção diretamente em filtro ou ordenação (`?produtos=x`, `?sort=produtos`) lança `ArgumentException` com mensagem dedicada que aponta o caminho de saída — mapear `.Count` via configuração fluent (ver [Filtrar ou ordenar pela quantidade de itens de uma coleção](#filtrar-ou-ordenar-pela-quantidade-de-itens-de-uma-coleção)); antes disso era `InvalidCastException` (ou outro erro obscuro) em vez de um erro claro.
 - **O operador `in` usa a mesma conversão de valor dos demais operadores.** `BuildInExpression` (em `Builders/FilterBuilder.cs`) compartilha o conversor escalar usado por `ConvertValue`, então `Guid`, enum, `DateOnly`, `TimeOnly`, `Nullable<T>` e o literal `"null"` funcionam normalmente dentro de `in` — por exemplo `id__in=3fa85f64-5717-4562-b3fc-2c963f66afa6,7c9e6679-7425-40de-944b-e07fc1f90ae7` funciona. Duas coisas a saber: uma lista `in` sem nenhum item válido após o split lança `ArgumentException`; e itens vazios ou só com espaço em branco na lista são ignorados silenciosamente (`id__in=1,,2` equivale a `id__in=1,2`).
-- **`contains` só é suportado em `string`.** Usar `contains` em qualquer outra propriedade lança `NotSupportedException`.
+- **`contains`, `startswith`, `endswith` e as variantes `i*` só são suportados em `string`.** Usá-los em outro tipo lança `NotSupportedException`. `isnull` só é aceito em campo anulável e com valor `true`/`false`.
+- **Trimming e Native AOT não são suportados.** A biblioteca resolve propriedades por reflexão sobre `T` e monta tipos genéricos em tempo de execução (`MakeGenericType`), o que o trimmer não consegue analisar. Num app publicado com `PublishTrimmed`/`PublishAot`, propriedades usadas só via filtro podem ser removidas. O pacote não se declara `IsTrimmable`; se você precisa de trimming, preserve os tipos consultáveis (`DynamicDependency` ou um arquivo de descritores do trimmer).
 - **`Page` e `PageSize` ignoram valores `<= 0` silenciosamente**, mantendo o valor anterior (`Page` default `1`, `PageSize` default `10`) em vez de lançar erro — vale em `QuerySpec<T>` e, por consequência, em `RequestQuery.ToQuerySpec<T>()`. É decisão de design (clamp de paginação): `?page=0` e `?page=-5` devolvem a página 1 com 200, sem sinal de que o parâmetro foi ignorado; se a sua API precisa de 400 nesse caso, valide `Page`/`PageSize` antes de chamar a biblioteca. O teto superior de `PageSize`, por outro lado, **é** erro: `FilterLimits.MaxPageSize` (default 1000) — ver [Limites de segurança](#limites-de-segurança-de-filtros-compostos).
-- **Sem `sort` explícito, `SortBuilder` aplica `OrderBy(x => 0)`.** Isso garante que `Skip`/`Take` sejam avaliados de forma determinística pelo provider LINQ, mas não implica ordem estável entre páginas no banco — se os dados mudam entre duas requisições paginadas sem ordenação real, o mesmo item pode aparecer em páginas diferentes ou ser pulado.
+- **Sem `sort` explícito e sem `DefaultSort(...)` configurado, `SortBuilder` aplica `OrderBy(x => 0)`.** Isso garante que `Skip`/`Take` sejam avaliados de forma determinística pelo provider LINQ, mas não implica ordem estável entre páginas no banco — se os dados mudam entre duas requisições paginadas sem ordenação real, o mesmo item pode aparecer em páginas diferentes ou ser pulado.
 - **Esse mesmo `OrderBy(x => 0)` descarta qualquer ordenação aplicada à `query` antes de `ApplyFilterPaginatedAsync`, e um `OrderBy` incondicional em `afterSpec` sobrescreve o `sort` do cliente pelo mesmo motivo** — ver [Armadilha: ordenação em `ApplyFilterPaginatedAsync`](#armadilha-ordenação-em-applyfilterpaginatedasync) para o padrão correto (ordenação padrão condicional dentro do `afterSpec`).
 - **Chave de filtro ou campo de ordenação desconhecido lança `ArgumentException`** (`"Campo 'X' não é pesquisável."` para filtro; mensagem equivalente para ordenação). Uma query string malformada ou com campo inexistente vira uma exceção não tratada — sem um middleware/filtro de exceção global, isso retorna 500 ao cliente em vez de 400. O mesmo tratamento cobre usar uma coleção diretamente em filtro ou ordenação: também lança `ArgumentException` (mensagem própria, apontando para `.Count` via configuração fluent), então um único `catch` na borda HTTP resolve os dois casos. Um alias declarado só para o outro uso (`FilterOnly()` usado em `sort=`, ou `SortOnly()`/`ForSort(...)` usado em filtro) recebe a **mesma mensagem** de campo inexistente/não pesquisável — de propósito, para não revelar pela mensagem de erro que o campo existe e só está restrito ao outro lado.
+- **Valor que não converte para o tipo do campo também lança `ArgumentException`** (desde a 10.13.0): `?preco=abc`, `?id=nao-e-guid` ou um número que estoura o tipo dão `"Valor 'abc' inválido para o campo 'preco' (tipo esperado: Decimal)."`, com a exceção original em `InnerException`. Antes escapavam `FormatException`/`InvalidCastException`/`OverflowException`, que um `catch (ArgumentException)` não pegava. `"null"` num campo não anulável também é `ArgumentException`.
+- **Tipos suportados na conversão de valores:** todos os primitivos, `string`, `decimal`, `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly`, `TimeSpan`, `Guid`, `char`, enums e os respectivos `Nullable<T>`, sempre com cultura invariante (`.` decimal, datas ISO 8601).
+- **Os valores de filtro vão para o SQL como parâmetros** (desde a 10.13.0), não como literais: `?nome=ana` e `?nome=bia` geram o mesmo SQL com `@p` diferente, então o EF Core reaproveita a consulta compilada e o banco reaproveita o plano. A lista do `in` também vai como um único parâmetro.
+- **Chave de filtro repetida na query string:** vale a última ocorrência (`?nome=a&nome=b` filtra por `b`), exceto no operador `in`, em que as ocorrências se somam (`?id__in=1&id__in=2` equivale a `?id__in=1,2`).
+- **Indexers e propriedades sem getter público não são endereçáveis** e não entram no mapa de aliases.
+- **`?page=` muito grande** (a ponto de `(page - 1) * pageSize` estourar `int`) lança `ArgumentException` em vez de chegar ao provider como `Skip` negativo.
 - **`QueryFilter` malformado também lança `ArgumentException`** — um item sem `=` (ex.: `"ativo"`) ou com chave vazia (ex.: `"=true"`) invalida a requisição inteira.
 
 ## Testes
 
-O repositório tem suíte automatizada em `tests/Queryable.Tests` (núcleo) e `tests/Queryable.EntityFrameworkCore.Tests` (integração EF Core, contra SQLite in-memory — necessário para pegar erro de tradução para SQL que uma lista em memória não revelaria). Roda com:
+O repositório tem três suítes: `tests/Queryable.Tests` (núcleo), `tests/Queryable.EntityFrameworkCore.Tests` (integração EF Core, contra SQLite in-memory — necessário para pegar erro de tradução para SQL que uma lista em memória não revelaria) e `tests/Queryable.Sample.Tests` (requisições HTTP de ponta a ponta contra a API de exemplo em `samples/Queryable.Sample.Api`, com controller e Minimal API). Roda com:
 
 ```bash
 dotnet test
+```
+
+Benchmarks (BenchmarkDotNet) ficam em `benchmarks/Queryable.Benchmarks`:
+
+```bash
+dotnet run -c Release --project benchmarks/Queryable.Benchmarks -- --filter '*'
 ```
 
 ## Licença

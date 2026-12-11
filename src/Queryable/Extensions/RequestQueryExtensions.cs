@@ -87,6 +87,7 @@ public static class RequestQueryExtensions
             Page = request.Page,
             PageSize = request.PageSize,
             SkipTotalCount = request.SkipTotalCount,
+            After = request.After,
             Filter = CombineFilters(request.Filter, ParseFilterExpression(request.FilterExpression, limits))
         };
 
@@ -96,6 +97,7 @@ public static class RequestQueryExtensions
             FilterLimitValidator.Validate(spec.Filter, limits);
 
         FilterLimitValidator.ValidatePageSize(spec.PageSize, limits);
+        FilterLimitValidator.ValidateSort(spec.Sort, limits);
 
         return spec;
     }
@@ -132,17 +134,17 @@ public static class RequestQueryExtensions
 
             int separatorIndex = pair.IndexOf(KeyValueSeparator);
             if (separatorIndex < 0)
-                throw new ArgumentException(
-                    $"Filtro inválido: o item '{pair}' não contém '=' separando chave e valor.",
-                    paramName);
+                throw QueryableErrors.Create(
+                    QueryableErrorCodes.InvalidQueryFilter,
+                    $"Filtro inválido: o item '{pair}' não contém '=' separando chave e valor.");
 
             string key = pair[..separatorIndex].Trim();
             string value = pair[(separatorIndex + 1)..].Trim();
 
             if (key.Length == 0)
-                throw new ArgumentException(
-                    $"Filtro inválido: o item '{pair}' tem chave vazia.",
-                    paramName);
+                throw QueryableErrors.Create(
+                    QueryableErrorCodes.InvalidQueryFilter,
+                    $"Filtro inválido: o item '{pair}' tem chave vazia.");
 
             filters[key.ToLowerInvariant()] = value;
         }

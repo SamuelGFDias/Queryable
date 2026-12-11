@@ -108,11 +108,11 @@ public static class ServiceCollectionExtensions
     /// Registra uma configuração fluente de mapeamento (<typeparamref name="TConfiguration"/>,
     /// uma classe derivada de <c>QueryableConfiguration&lt;TEntity&gt;</c> com construtor sem
     /// parâmetros) no <see cref="QueryableConfigurationRegistry"/> compartilhado da aplicação.
-    /// Encadeável com <see cref="AddQueryableDynamicFilter"/>, em qualquer ordem.
+    /// Encadeável com <see cref="AddQueryableDynamicFilter(IServiceCollection)"/>, em qualquer ordem.
     /// </summary>
     /// <remarks>
     /// Registre antes do primeiro uso do provider — ver observação em
-    /// <see cref="AddQueryableDynamicFilter"/>.
+    /// <see cref="AddQueryableDynamicFilter(IServiceCollection)"/>.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Quando <paramref name="services"/> é <c>null</c>.</exception>
     /// <exception cref="ArgumentException">
@@ -139,11 +139,11 @@ public static class ServiceCollectionExtensions
     /// Varre <paramref name="assembly"/> em busca de tipos concretos que herdem de
     /// <c>QueryableConfiguration&lt;TEntity&gt;</c> e registra cada um no
     /// <see cref="QueryableConfigurationRegistry"/> compartilhado da aplicação. Encadeável com
-    /// <see cref="AddQueryableDynamicFilter"/>, em qualquer ordem.
+    /// <see cref="AddQueryableDynamicFilter(IServiceCollection)"/>, em qualquer ordem.
     /// </summary>
     /// <remarks>
     /// Registre antes do primeiro uso do provider — ver observação em
-    /// <see cref="AddQueryableDynamicFilter"/>.
+    /// <see cref="AddQueryableDynamicFilter(IServiceCollection)"/>.
     /// </remarks>
     /// <exception cref="ArgumentNullException">
     /// Quando <paramref name="services"/> ou <paramref name="assembly"/> é <c>null</c>.

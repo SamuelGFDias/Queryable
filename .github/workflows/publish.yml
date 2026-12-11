@@ -13,6 +13,8 @@ jobs:
     environment: production
     permissions:
       id-token: write
+      # Para criar a GitHub Release com notas geradas a partir dos commits/PRs.
+      contents: write
 
     steps:
       - uses: actions/checkout@v4
@@ -22,10 +24,11 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
 
       - name: Restore
-        run: dotnet restore
+        # Configuration=Release: a validação de pacote (só em Release) baixa o pacote de baseline no restore.
+        run: dotnet restore -p:Configuration=Release
 
       - name: Build
         run: dotnet build --configuration Release --no-restore
@@ -54,3 +57,13 @@ jobs:
             --source https://api.nuget.org/v3/index.json \
             --api-key ${{ steps.login.outputs.NUGET_API_KEY }} \
             --skip-duplicate
+
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            --title "${{ github.ref_name }}" \
+            --generate-notes \
+            --verify-tag \
+            "${{ runner.temp }}"/packages/*.nupkg || echo "Release ${{ github.ref_name }} já existe; ignorando."

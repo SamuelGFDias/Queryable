@@ -21,10 +21,24 @@ public static class FilterOperators
     /// da classe sobre por que essa ordem é significativa e não pode ser perdida.
     /// </summary>
     public static readonly IReadOnlyList<string> All =
-        new[] { "eq", "gt", "lt", "gte", "lte", "contains", "in", "neq" }
+        new[]
+            {
+                "eq", "gt", "lt", "gte", "lte", "contains", "in", "neq",
+                // 10.14.0
+                "startswith", "endswith", "nin", "isnull",
+                "icontains", "istartswith", "iendswith"
+            }
             .OrderByDescending(op => op.Length)
             .ToArray();
 
     /// <summary>Operador assumido quando a chave não traz sufixo <c>__operador</c>.</summary>
     public const string Default = "eq";
+
+    /// <summary>
+    /// Operadores cujo valor é uma lista CSV (<c>in</c> e <c>nin</c>): a mini-linguagem exige a lista
+    /// entre parênteses, <see cref="FilterLimits.MaxInItems"/> vale para eles e, na query string,
+    /// chaves repetidas se somam à lista.
+    /// </summary>
+    public static bool IsList(string op) =>
+        op.Equals("in", StringComparison.OrdinalIgnoreCase) || op.Equals("nin", StringComparison.OrdinalIgnoreCase);
 }

@@ -72,4 +72,10 @@ public class RequestQuery
     /// Valor padrão: <c>false</c>.
     /// </summary>
     public bool SkipTotalCount { get; set; }
+
+    /// <summary>
+    /// Cursor opaco da paginação por cursor (keyset) — ver <see cref="QuerySpec{T}.After"/>.
+    /// Valor padrão: <c>null</c> (primeira página).
+    /// </summary>
+    public string? After { get; set; }
 }

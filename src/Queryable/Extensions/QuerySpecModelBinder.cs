@@ -103,6 +103,10 @@ public partial class QuerySpecModelBinder<T> : IModelBinder
             } else if (key.Equals("sort", StringComparison.OrdinalIgnoreCase))
             {
                 spec.Sort = value;
+            } else if (key.Equals("after", StringComparison.OrdinalIgnoreCase))
+            {
+                // Cursor da paginação por cursor (keyset). Chave reservada: nunca vira filtro.
+                spec.After = string.IsNullOrWhiteSpace(value) ? null : value.ToString();
             } else if (key.Equals("skipTotalCount", StringComparison.OrdinalIgnoreCase))
             {
                 spec.SkipTotalCount = bool.TryParse(value, out bool skip) && skip;
@@ -117,10 +121,10 @@ public partial class QuerySpecModelBinder<T> : IModelBinder
             } else if (SwaggerFilterRegex().Match(key) is { Success: true } match)
             {
                 string cleanKey = match.Groups[1].Value;
-                spec.Filters[cleanKey.ToLowerInvariant()] = value!;
+                spec.Filters[cleanKey.ToLowerInvariant()] = FilterValue(cleanKey, value);
             } else
             {
-                spec.Filters[key.ToLowerInvariant()] = value!;
+                spec.Filters[key.ToLowerInvariant()] = FilterValue(key, value);
             }
         }
 
@@ -128,8 +132,26 @@ public partial class QuerySpecModelBinder<T> : IModelBinder
             FilterLimitValidator.Validate(spec.Filter, limits);
 
         FilterLimitValidator.ValidatePageSize(spec.PageSize, limits);
+        FilterLimitValidator.ValidateSort(spec.Sort, limits);
 
         return spec;
+    }
+
+    /// <summary>
+    /// Valor de uma chave de filtro que pode vir repetida na query string (<c>?nome=a&amp;nome=b</c>).
+    /// Para o operador <c>in</c>, as ocorrências se somam à lista (<c>?id__in=1&amp;id__in=2</c> equivale
+    /// a <c>?id__in=1,2</c>); para os demais, vale a última ocorrência — antes, a conversão implícita de
+    /// <see cref="StringValues"/> juntava tudo com vírgula e <c>nome=a&amp;nome=b</c> virava o valor
+    /// literal <c>"a,b"</c>.
+    /// </summary>
+    private static string FilterValue(string key, StringValues value)
+    {
+        if (value.Count <= 1)
+            return value.ToString();
+
+        return key.EndsWith("__in", StringComparison.OrdinalIgnoreCase) || key.EndsWith("__nin", StringComparison.OrdinalIgnoreCase)
+            ? string.Join(',', value.ToArray())
+            : value[value.Count - 1] ?? string.Empty;
     }
 
     [GeneratedRegex(@"Filters\[(.*?)\]")]

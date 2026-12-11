@@ -25,5 +25,21 @@ public class QuerySpecApplier(IFilterBuilder filterBuilder, ISortBuilder sortBui
     }
 
     public IQueryable<T> ApplyPaged<T>(IQueryable<T> query, QuerySpec<T> spec) =>
-        query.Skip((spec.Page - 1) * spec.PageSize).Take(spec.PageSize);
+        query.Skip(SkipCount(spec.Page, spec.PageSize)).Take(spec.PageSize);
+
+    /// <summary>
+    /// <c>(page - 1) * pageSize</c> com verificação de overflow: <c>?page=2147483647</c> faria a
+    /// multiplicação em <c>int</c> dar a volta para um <c>Skip</c> negativo, que estoura dentro do
+    /// provider como erro interno. Aqui vira <see cref="ArgumentException"/> (erro de entrada).
+    /// </summary>
+    public static int SkipCount(int page, int pageSize)
+    {
+        long skip = (long)(page - 1) * pageSize;
+        if (skip > int.MaxValue)
+            throw QueryableErrors.Create(
+                QueryableErrorCodes.PageOutOfRange,
+                $"Página {page} fora do intervalo suportado para o tamanho de página {pageSize}.");
+
+        return (int)skip;
+    }
 }

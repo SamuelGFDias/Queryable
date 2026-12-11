@@ -1,6 +1,6 @@
 # Migração entre versões do Queryable.DynamicFilter
 
-Mudanças de `10.1.0` até `10.12.0`, levantadas do código e das tags do repositório
+Mudanças de `10.1.0` até `10.13.0`, levantadas do código e das tags do repositório
 (<https://github.com/SamuelGFDias/Queryable/tags>). `Queryable.DynamicFilter` e
 `Queryable.DynamicFilter.EntityFrameworkCore` saem sempre juntos, com a mesma versão: atualize os
 dois para o mesmo número.
@@ -33,6 +33,7 @@ no código do projeto; **[aditivo]** recurso novo, opcional.
 | 10.10.0 | `FilterGroup` com igualdade por valor | [código] raro |
 | 10.11.0 | Coleção em filtro/ordenação dá `ArgumentException` clara; `.Count` via fluente | [código] tratamento de erro |
 | 10.12.0 | `FilterOnly()`/`SortOnly()`/`ForSort()`; enum numérico fora do enum rejeitado | **[HTTP]** enum inválido vira erro |
+| 10.13.0 | Valores como parâmetro SQL; erro de conversão vira `ArgumentException`; `HasNext` com `SkipTotalCount`; `MaxSortFields`; `QuerySpec<T>` no `IPagedQueryService`; 7 operadores novos; `any`/`all`; `DefaultSort`; Minimal API; código de erro; paginação por cursor | **[HTTP]** valor inválido vira 400, `sort` com mais de 10 campos rejeitado, chaves `after` e operadores novos reservados |
 
 ---
 
@@ -221,6 +222,85 @@ de bits continuam aceitas. Vale também dentro de `in`.
   esse mapa só contém o que vale nos dois usos.
 - Útil para ordenação padrão composta: declare `ForSort(...).As("nomeExibicao")` e use
   `Sort = "nomeExibicao"` como default do `RequestQuery`.
+
+## 10.12.0 → 10.13.0
+
+**Valor que não converte vira `ArgumentException`** **[HTTP]**
+`?preco=abc`, `?id=nao-e-guid`, número que estoura o tipo e `"null"` em campo não anulável antes
+escapavam como `FormatException`/`InvalidCastException`/`OverflowException` (500 mesmo com um
+`catch (ArgumentException)` na borda). Agora são `ArgumentException` com campo, valor e tipo
+esperado na mensagem.
+
+- Busque `catch (FormatException` / `catch (InvalidCastException` em volta da biblioteca: viraram
+  código morto; o `catch (ArgumentException)` cobre tudo.
+
+**Novos tipos convertidos** [aditivo] — `DateTimeOffset`, `TimeSpan` (antes davam erro) e `char`.
+
+**Valores de filtro como parâmetros SQL** [aditivo, sem mudança de resultado]
+O SQL gerado muda (`@p` no lugar do literal), o resultado não. Quem compara SQL gerado em teste
+(`ToQueryString()`) precisa atualizar a asserção.
+
+**`HasNext` correto com `SkipTotalCount`** **[HTTP]**
+Antes `HasNext` era sempre `false` quando a contagem era omitida. Agora o serviço busca
+`PageSize + 1` itens e informa se há próxima página. `TotalCount` e `TotalPages` continuam `0`.
+
+**`FilterLimits.MaxSortFields` (default 10)** **[HTTP]**
+`sort` com mais de 10 campos passa a ser rejeitado com `FilterLimitExceededException`
+(`FilterLimitKind.MaxSortFields`). Aumente o limite se algum cliente legítimo ordena por mais.
+
+**Chave repetida na query string** **[HTTP]**
+`?nome=a&nome=b` antes virava o valor literal `"a,b"`; agora vale a última ocorrência. Para `in`,
+as ocorrências se somam (`?id__in=1&id__in=2` = `?id__in=1,2`), como antes.
+
+**`?page=` gigante** **[HTTP]** — overflow de `(page - 1) * pageSize` vira `ArgumentException`.
+
+**`IPagedQueryService` aceita `QuerySpec<TEntity>`** [aditivo]
+Novas sobrecargas de `ApplyFilterPaginatedAsync`. Quem implementa `IPagedQueryService` próprio
+continua compilando (implementação padrão lança `NotSupportedException`).
+
+**`AddQueryableDynamicFilterEfCore(Action<FilterLimits>)`** [aditivo]
+Substitui a combinação `AddQueryableDynamicFilter(limits => ...)` + `AddQueryableDynamicFilterEfCore()`
+e elimina a armadilha de ordem.
+
+**Pacote** [aditivo] — o `.nupkg` passa a trazer o XML de documentação (IntelliSense) e não pede
+mais aceite de licença na instalação.
+
+**Operadores novos** **[HTTP]** [aditivo]
+`startswith`, `endswith`, `icontains`, `istartswith`, `iendswith`, `nin` e `isnull`. Um campo cujo
+nome real termine em `__startswith`, `__nin` etc. passaria a ser lido como operador — improvável,
+mas busque no Swagger/contrato por chaves com `__`.
+
+**`any` / `all` sobre coleções** [aditivo]
+`filter=produtos any (ativo=true)` e o nó JSON `{ "collection": "produtos", "any": {...} }`. Avise
+quem consome: `all` em coleção vazia é verdadeiro. Novo limite `FilterLimits.MaxQuantifierDepth`
+(default 2).
+
+**`DefaultSort(...)` na configuração fluente** [aditivo] **[código, recomendado]**
+Substitui a ordenação padrão condicional dentro do `afterSpec`. Busque
+`string.IsNullOrWhiteSpace(request.Sort)` / `IsNullOrWhiteSpace(spec.Sort)` em volta de
+`ApplyFilterPaginatedAsync` e troque por `DefaultSort(...)` na `QueryableConfiguration<T>` do tipo.
+Sem `DefaultSort`, nada muda (`OrderBy(x => 0)` como antes).
+
+**Minimal API** [aditivo] — `QuerySpec<T>` tem `BindAsync`; um parâmetro `QuerySpec<T>` num
+`MapGet` é montado da query string sem registro. Erro de sintaxe/limite vira 400 e a mensagem fica
+em `HttpContext.Items[QuerySpec<T>.BindErrorKey]`.
+
+**Código de erro estável** [aditivo] **[código, recomendado]**
+`ex.GetQueryableErrorCode()` / `ex.GetQueryableField()` (namespace `Queryable`) em qualquer
+`ArgumentException` da biblioteca. Troque tratamento por texto de mensagem por código. Os tipos das
+exceções não mudaram (continuam `ArgumentException` exata, exceto `FilterExpressionSyntaxException`
+e `FilterLimitExceededException`, que agora derivam de `QueryableException`, ainda
+`ArgumentException`).
+
+**Paginação por cursor** **[HTTP]** [aditivo]
+`IPagedQueryService.ApplyFilterKeysetAsync` e `QuerySpec<T>.After`/`RequestQuery.After`. A chave
+`after` da query string passa a ser reservada: um campo chamado `after` deixa de ser filtrável pela
+forma `?after=...` (use `?after__eq=...`). Quem implementa `IPagedQueryService` ou `ISortBuilder`
+próprios continua compilando (implementação padrão lança `NotSupportedException`).
+`new PagedQueryService(applier, null)` com `null` literal fica ambíguo: passe
+`(FilterLimits?)null` ou omita o argumento.
+
+**Trimming/AOT** — continua não suportado; agora documentado no README.
 
 ---
 

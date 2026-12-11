@@ -25,84 +25,98 @@ public class SortBuilder : ISortBuilder
         _pathProvider = pathProvider;
     }
 
+    /// <remarks>
+    /// Sem <c>sort</c> do cliente, aplica a ordenação padrão configurada (<c>DefaultSort(...)</c>) ou,
+    /// se não houver, o fallback <c>OrderBy(x =&gt; 0)</c>. O fallback existe para que
+    /// <c>Skip</c>/<c>Take</c> sempre recebam uma consulta ordenada — não o remova.
+    /// </remarks>
     public IOrderedQueryable<T> ApplySort<T>(IQueryable<T> query, string? sortFields)
     {
-        if (string.IsNullOrWhiteSpace(sortFields))
+        IReadOnlyList<SortKey> keys = ResolveSortKeys<T>(sortFields);
+        if (keys.Count == 0)
             return query.OrderBy(x => 0);
 
-        string[] fields = sortFields.Split(',', StringSplitOptions.RemoveEmptyEntries);
-        bool isFirst = true;
-        IOrderedQueryable<T>? orderedQuery = null;
+        return ApplyKeys(query, keys);
+    }
+
+    /// <summary>
+    /// Resolve <paramref name="sortFields"/> (<c>"campo,-campo"</c>) nas chaves de ordenação, na mesma
+    /// ordem de resolução de <see cref="ApplySort{T}"/>: expressão de <c>ForSort</c> &gt; alias mapeado &gt;
+    /// automático. Sem <paramref name="sortFields"/>, devolve a ordenação padrão configurada
+    /// (<c>DefaultSort</c>) — lista vazia se não houver nenhuma.
+    /// </summary>
+    public IReadOnlyList<SortKey> ResolveSortKeys<T>(string? sortFields)
+    {
+        if (string.IsNullOrWhiteSpace(sortFields))
+            return _pathProvider.GetDefaultSort<T>();
+
+        string[] fields = sortFields.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         ParameterExpression parameter = Expression.Parameter(typeof(T), "x");
 
         IReadOnlyDictionary<string, List<PropertyInfo>> properties = _pathProvider.GetPaths<T>(QueryableUsage.Sort);
         IReadOnlyDictionary<string, LambdaExpression> sortExpressions = _pathProvider.GetSortExpressions<T>();
 
+        var keys = new List<SortKey>(fields.Length);
         foreach (string field in fields)
         {
-            bool isDescending = field.StartsWith("-");
+            bool isDescending = field.StartsWith('-');
             string propertyName = field.TrimStart('-');
-
-            LambdaExpression lambda;
-            Type keyType;
 
             if (sortExpressions.TryGetValue(propertyName, out LambdaExpression? expressaoConfigurada))
             {
                 // Alias de ForSort(...).As(...): a LambdaExpression configurada é usada como veio
-                // (sem Expression.Property), preservando o parâmetro original — o tipo da chave é
-                // o tipo de retorno da própria expressão.
-                lambda = expressaoConfigurada;
-                keyType = expressaoConfigurada.ReturnType;
-            }
-            else
-            {
-                if (!properties.TryGetValue(propertyName, out List<PropertyInfo>? path))
-                    throw new ArgumentException($"Campo de ordenação '{propertyName}' não encontrado.");
-
-                // Mesma guarda de FilterBuilder.CompileCondition (issue #2): sem ela, OrderBy<T, List<X>>
-                // falha na reflexão/tradução com erro obscuro.
-                if (PathExtension.IsCollectionType(path[^1].PropertyType))
-                    throw new ArgumentException(PathExtension.CollectionNotScalarMessage(propertyName, "ordenação"));
-
-                Expression member = path.Aggregate<PropertyInfo, Expression>(
-                    parameter,
-                    Expression.Property);
-
-                PropertyInfo targetProp = path.Last();
-                lambda = Expression.Lambda(member, parameter);
-                keyType = targetProp.PropertyType;
+                // (sem Expression.Property), preservando o parâmetro original.
+                keys.Add(new SortKey(expressaoConfigurada, isDescending));
+                continue;
             }
 
-            string method = isFirst
-                                ? (isDescending ? "OrderByDescending" : "OrderBy")
-                                : (isDescending ? "ThenByDescending" : "ThenBy");
+            if (!properties.TryGetValue(propertyName, out List<PropertyInfo>? path))
+                throw QueryableErrors.Create(QueryableErrorCodes.FieldNotSortable, $"Campo de ordenação '{propertyName}' não encontrado.", propertyName);
 
-            orderedQuery = InvokeOrderMethod(isFirst ? query : orderedQuery!, lambda, keyType, method);
-            isFirst = false;
+            // Mesma guarda de FilterBuilder.CompileCondition (issue #2): sem ela, OrderBy<T, List<X>>
+            // falha na reflexão/tradução com erro obscuro.
+            if (PathExtension.IsCollectionType(path[^1].PropertyType))
+                throw QueryableErrors.Create(QueryableErrorCodes.CollectionNotScalar, PathExtension.CollectionNotScalarMessage(propertyName, "ordenação"), propertyName);
+
+            Expression member = path.Aggregate<PropertyInfo, Expression>(parameter, Expression.Property);
+            keys.Add(new SortKey(Expression.Lambda(member, parameter), isDescending));
         }
 
-        return orderedQuery!;
+        return keys;
     }
 
-    /// <summary>
-    /// Invoca <c>OrderBy</c>/<c>OrderByDescending</c>/<c>ThenBy</c>/<c>ThenByDescending</c> de
-    /// <see cref="System.Linq.Queryable"/> por reflexão (necessário por causa do sombreamento do
-    /// namespace raiz <c>Queryable</c> — ver CLAUDE.md, seção "Colisão de namespace"). Extraído em
-    /// método próprio para ser compartilhado pelo caminho de propriedade simples (<c>Expression.Property</c>)
-    /// e pelo caminho de expressão de ordenação composta (<c>ForSort</c>), que só diferem em como
-    /// a <see cref="LambdaExpression"/> e o tipo da chave são obtidos.
-    /// </summary>
+    internal static IOrderedQueryable<T> ApplyKeys<T>(IQueryable<T> query, IReadOnlyList<SortKey> keys)
+    {
+        IOrderedQueryable<T>? ordered = null;
+        for (int i = 0; i < keys.Count; i++)
+        {
+            SortKey key = keys[i];
+            string method = i == 0
+                ? (key.Descending ? "OrderByDescending" : "OrderBy")
+                : (key.Descending ? "ThenByDescending" : "ThenBy");
+
+            ordered = InvokeOrderMethod(i == 0 ? query : ordered!, key.KeySelector, key.KeySelector.ReturnType, method);
+        }
+
+        return ordered!;
+    }
+
     private static IOrderedQueryable<T> InvokeOrderMethod<T>(
         IQueryable<T> source,
         LambdaExpression lambda,
         Type keyType,
         string method)
     {
-        object? result = typeof(System.Linq.Queryable).GetMethods()
-                                                      .First(m => m.Name == method && m.GetParameters().Length == 2)
-                                                      .MakeGenericMethod(typeof(T), keyType)
-                                                      .Invoke(null, [source, lambda]);
+        MethodInfo generic = OrderMethods[method].MakeGenericMethod(typeof(T), keyType);
+        MethodCallExpression call = Expression.Call(generic, source.Expression, Expression.Quote(lambda));
 
-        return (IOrderedQueryable<T>)result!;
+        return (IOrderedQueryable<T>)source.Provider.CreateQuery<T>(call);
     }
+
+    private static readonly Dictionary<string, MethodInfo> OrderMethods =
+        new[] { "OrderBy", "OrderByDescending", "ThenBy", "ThenByDescending" }
+            .ToDictionary(
+                name => name,
+                name => typeof(System.Linq.Queryable).GetMethods()
+                                                     .First(m => m.Name == name && m.GetParameters().Length == 2));
 }

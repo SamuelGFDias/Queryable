@@ -1,0 +1,43 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+  <!-- Metadados e regras comuns aos dois pacotes publicados. -->
+  <PropertyGroup>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <Authors>samueldias21</Authors>
+    <PackageTags>aspnetcore filters querystring linq expression api efcore</PackageTags>
+    <PackageProjectUrl>https://github.com/SamuelGFDias/Queryable</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/SamuelGFDias/Queryable</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+
+    <!-- XML de documentação vai no pacote: IntelliSense para quem consome. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CS1591: membro público sem comentário XML. Nem todo membro trivial tem doc; não é erro. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+
+    <!-- Falha o build se a API pública quebrar em relação à última versão publicada. -->
+    <EnablePackageValidation Condition="'$(Configuration)' == 'Release'">true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>10.12.0</PackageValidationBaselineVersion>
+
+    <!-- Versão vem da tag git (v*) via MinVer; em Debug o MinVer é ignorado. -->
+    <MinVerSkip Condition="'$(Configuration)' == 'Debug'">true</MinVerSkip>
+    <MinVerTagPrefix>v</MinVerTagPrefix>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../README.md" Pack="true" PackagePath="\" Visible="false" />
+    <PackageReference Include="MinVer" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

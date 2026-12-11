@@ -93,6 +93,10 @@ public sealed class FilterNodeJsonConverter : JsonConverter<FilterNode>
             throw new JsonException(
                 $"Nó de filtro inválido: esperado um objeto JSON, mas foi recebido '{element.ValueKind}'.");
 
+        JsonElement? collectionElement = GetPropertyIgnoreCase(element, "collection");
+        if (collectionElement is not null)
+            return ReadQuantifier(element, collectionElement.Value);
+
         JsonElement? fieldElement = GetPropertyIgnoreCase(element, "field");
         if (fieldElement is not null)
             return ReadCondition(element, fieldElement.Value);
@@ -107,8 +111,48 @@ public sealed class FilterNodeJsonConverter : JsonConverter<FilterNode>
             return new FilterNot(ReadNode(notElement.Value));
 
         throw new JsonException(
-            "Nó de filtro inválido: esperado 'field' (condição), 'logic' + 'children' (grupo) ou 'not' (negação), " +
+            "Nó de filtro inválido: esperado 'field' (condição), 'logic' + 'children' (grupo), 'not' (negação) " +
+            "ou 'collection' + 'any'/'all' (quantificador), " +
             "mas nenhum desses campos foi encontrado no objeto.");
+    }
+
+    /// <summary>
+    /// <c>{ "collection": "produtos", "any": { ...nó... } }</c>, <c>{ "collection": "pedidos", "all": { ... } }</c>
+    /// ou <c>{ "collection": "produtos", "any": null }</c> (coleção não vazia). Exatamente um de
+    /// <c>any</c>/<c>all</c>; <c>all</c> exige nó.
+    /// </summary>
+    private static FilterQuantifier ReadQuantifier(JsonElement element, JsonElement collectionElement)
+    {
+        if (collectionElement.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(collectionElement.GetString()))
+            throw new JsonException("Campo 'collection' de um quantificador precisa ser uma string não vazia.");
+
+        string collection = collectionElement.GetString()!;
+        bool hasAny = TryGetPropertyIgnoreCase(element, "any", out JsonElement anyElement);
+        bool hasAll = TryGetPropertyIgnoreCase(element, "all", out JsonElement allElement);
+
+        if (hasAny == hasAll)
+            throw new JsonException(
+                $"Quantificador sobre '{collection}' precisa de exatamente um campo: 'any' ou 'all'.");
+
+        FilterQuantifierKind kind = hasAny ? FilterQuantifierKind.Any : FilterQuantifierKind.All;
+        JsonElement innerElement = hasAny ? anyElement : allElement;
+
+        if (innerElement.ValueKind == JsonValueKind.Null)
+        {
+            if (kind == FilterQuantifierKind.All)
+                throw new JsonException($"Quantificador 'all' sobre '{collection}' exige uma condição (não pode ser null).");
+
+            return new FilterQuantifier(collection, kind, null);
+        }
+
+        return new FilterQuantifier(collection, kind, ReadNode(innerElement));
+    }
+
+    private static bool TryGetPropertyIgnoreCase(JsonElement element, string name, out JsonElement value)
+    {
+        JsonElement? found = GetPropertyIgnoreCase(element, name);
+        value = found ?? default;
+        return found is not null;
     }
 
     private static FilterCondition ReadCondition(JsonElement element, JsonElement fieldElement)
@@ -209,6 +253,17 @@ public sealed class FilterNodeJsonConverter : JsonConverter<FilterNode>
                 writer.WriteStartObject();
                 writer.WritePropertyName("not");
                 WriteNode(writer, not.Inner);
+                writer.WriteEndObject();
+                break;
+
+            case FilterQuantifier quantifier:
+                writer.WriteStartObject();
+                writer.WriteString("collection", quantifier.Collection);
+                writer.WritePropertyName(quantifier.Kind == FilterQuantifierKind.All ? "all" : "any");
+                if (quantifier.Inner is null)
+                    writer.WriteNullValue();
+                else
+                    WriteNode(writer, quantifier.Inner);
                 writer.WriteEndObject();
                 break;
 

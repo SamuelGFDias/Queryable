@@ -33,6 +33,7 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
     private readonly List<List<PropertyInfo>> _caminhosIgnorados = [];
     private readonly Dictionary<string, LambdaExpression> _expressoesOrdenacao = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<QueryableSortExpressionBuilder<TEntity>> _buildersOrdenacao = [];
+    private readonly List<SortKey> _ordenacaoPadrao = [];
     private bool _somenteMapeados;
 
     /// <summary>
@@ -91,7 +92,7 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
     /// </summary>
     /// <remarks>
     /// Não há alias padrão para uma expressão arbitrária — <see cref="QueryableSortExpressionBuilder{TEntity}.As"/>
-    /// é obrigatório. <see cref="Build"/> lança <see cref="InvalidOperationException"/> se este
+    /// é obrigatório. O registro da configuração lança <see cref="InvalidOperationException"/> se este
     /// builder ficar sem <c>As(...)</c>.
     /// </remarks>
     protected QueryableSortExpressionBuilder<TEntity> ForSort<TKey>(Expression<Func<TEntity, TKey>> keySelector)
@@ -109,6 +110,32 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
     /// Chamado pelo construtor de <see cref="QueryablePropertyBuilder{TEntity}"/> e por
     /// <see cref="QueryablePropertyBuilder{TEntity}.As"/>.
     /// </summary>
+    /// <summary>
+    /// Declara uma chave da <b>ordenação padrão</b> do tipo, usada quando o cliente não manda
+    /// <c>sort</c>. Chamadas sucessivas acrescentam chaves de desempate, na ordem das chamadas
+    /// (a primeira vira <c>OrderBy</c>, as seguintes <c>ThenBy</c>).
+    /// </summary>
+    /// <remarks>
+    /// Sem ordenação padrão, o fallback é <c>OrderBy(x =&gt; 0)</c>, que não define ordem no banco:
+    /// entre duas páginas, linhas podem se repetir ou sumir. Declare aqui uma ordem estável —
+    /// idealmente terminando numa chave única, como o Id:
+    /// <code>
+    /// DefaultSort(p =&gt; p.CriadoEm, descending: true);
+    /// DefaultSort(p =&gt; p.Id);
+    /// </code>
+    /// Como o <c>SortBuilder</c> aplica a ordenação padrão no lugar do fallback, isso também dispensa
+    /// o padrão de ordenação condicional dentro do <c>afterSpec</c> de <c>ApplyFilterPaginatedAsync</c>.
+    /// A expressão é usada como veio, como em <see cref="ForSort{TKey}"/>: pode ser uma propriedade,
+    /// um caminho aninhado ou uma expressão traduzível pelo provider. Não precisa estar exposta como
+    /// alias de filtro ou ordenação.
+    /// </remarks>
+    protected void DefaultSort<TKey>(Expression<Func<TEntity, TKey>> keySelector, bool descending = false)
+    {
+        ArgumentNullException.ThrowIfNull(keySelector);
+
+        _ordenacaoPadrao.Add(new SortKey(keySelector, descending));
+    }
+
     internal void RegistrarAlias(string alias, List<PropertyInfo> caminho) =>
         RegistrarAlias(alias, caminho, QueryableUsage.All);
 
@@ -163,6 +190,7 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
             new Dictionary<string, (List<PropertyInfo> Caminho, QueryableUsage Uso)>(_aliasesMapeados, StringComparer.OrdinalIgnoreCase),
             _caminhosIgnorados.ToList(),
             _somenteMapeados,
-            new Dictionary<string, LambdaExpression>(_expressoesOrdenacao, StringComparer.OrdinalIgnoreCase));
+            new Dictionary<string, LambdaExpression>(_expressoesOrdenacao, StringComparer.OrdinalIgnoreCase),
+            _ordenacaoPadrao.ToList());
     }
 }

@@ -65,6 +65,22 @@ public sealed class ReflectionPropertyPathProvider : IPropertyPathProvider
         _cache.GetOrAdd((typeof(T), usage), key => BuildFinalMap<T>(key.Usage));
 
     /// <inheritdoc />
+    public IReadOnlyDictionary<string, List<PropertyInfo>> GetPathsForType(Type type, QueryableUsage usage)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+
+        return _cache.GetOrAdd((type, usage), key =>
+            (IReadOnlyDictionary<string, List<PropertyInfo>>)BuildFinalMapMethod
+                .MakeGenericMethod(key.Type)
+                .Invoke(this, [key.Usage])!);
+    }
+
+    private static readonly MethodInfo BuildFinalMapMethod =
+        typeof(ReflectionPropertyPathProvider).GetMethod(nameof(BuildFinalMap), BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+    public IReadOnlyList<SortKey> GetDefaultSort<T>() =>
+        _registry?.GetConfiguration(typeof(T))?.DefaultSort ?? [];
+
     public IReadOnlyDictionary<string, LambdaExpression> GetSortExpressions<T>() =>
         _sortExpressionsCache.GetOrAdd(typeof(T), _ => BuildSortExpressions<T>());
 

@@ -140,4 +140,73 @@ public interface IPagedQueryService
         CancellationToken ct = default)
         where TEntity : class
         where TDto : class, IProjectable<TEntity, TDto>;
+
+    /// <summary>
+    /// Igual à sobrecarga com <see cref="RequestQuery"/>, mas recebe um <see cref="QuerySpec{T}"/>
+    /// já montado — por exemplo, o vindo de <c>[FromQuery] QuerySpec&lt;T&gt;</c> pelo model binder,
+    /// ou o montado à mão. Os limites (<c>FilterLimits</c>) já foram verificados por quem montou o
+    /// <paramref name="spec"/>; esta sobrecarga não revalida.
+    /// </summary>
+    /// <remarks>
+    /// Membro de interface com implementação padrão (aditivo, para não quebrar implementações
+    /// externas de <see cref="IPagedQueryService"/>): a implementação padrão lança
+    /// <see cref="NotSupportedException"/>; <c>PagedQueryService</c> a sobrescreve.
+    /// </remarks>
+    Task<PagedResult<TDto>> ApplyFilterPaginatedAsync<TEntity, TDto>(
+        IQueryable<TEntity> query,
+        QuerySpec<TEntity> spec,
+        Expression<Func<TEntity, TDto>> projection,
+        Func<IQueryable<TEntity>, IQueryable<TEntity>>? afterSpec = null,
+        CancellationToken ct = default)
+        where TEntity : class
+        where TDto : class
+        => throw new NotSupportedException(
+            "Esta implementação de IPagedQueryService não suporta QuerySpec<T> diretamente.");
+
+    /// <summary>
+    /// Igual à sobrecarga com <see cref="QuerySpec{T}"/> e projeção explícita, mas obtém a projeção de
+    /// <c>TDto.Projection</c> (<see cref="IProjectable{TEntity, TSelf}"/>).
+    /// </summary>
+    Task<PagedResult<TDto>> ApplyFilterPaginatedAsync<TEntity, TDto>(
+        IQueryable<TEntity> query,
+        QuerySpec<TEntity> spec,
+        Func<IQueryable<TEntity>, IQueryable<TEntity>>? afterSpec = null,
+        CancellationToken ct = default)
+        where TEntity : class
+        where TDto : class, IProjectable<TEntity, TDto>
+        => ApplyFilterPaginatedAsync(query, spec, TDto.Projection, afterSpec, ct);
+
+    /// <summary>
+    /// Paginação por cursor (keyset): aplica filtro de <paramref name="spec"/>, ordena pelas chaves de
+    /// <see cref="QuerySpec{T}.Sort"/> (ou pelo <c>DefaultSort</c> configurado) e começa depois de
+    /// <see cref="QuerySpec{T}.After"/>. Ignora <c>Page</c> e <c>SkipTotalCount</c> e não faz
+    /// <c>COUNT</c>. Ver <see cref="KeysetPagination"/> para as regras do cursor — em especial, a
+    /// ordenação precisa terminar numa chave única.
+    /// </summary>
+    /// <remarks>
+    /// Membro de interface com implementação padrão (aditivo): lança
+    /// <see cref="NotSupportedException"/>; <c>PagedQueryService</c> a sobrescreve.
+    /// </remarks>
+    Task<KeysetPage<TDto>> ApplyFilterKeysetAsync<TEntity, TDto>(
+        IQueryable<TEntity> query,
+        QuerySpec<TEntity> spec,
+        Expression<Func<TEntity, TDto>> projection,
+        Func<IQueryable<TEntity>, IQueryable<TEntity>>? afterSpec = null,
+        CancellationToken ct = default)
+        where TEntity : class
+        where TDto : class
+        => throw new NotSupportedException(
+            "Esta implementação de IPagedQueryService não suporta paginação por cursor.");
+
+    /// <summary>
+    /// Igual à sobrecarga com projeção explícita, mas obtém a projeção de <c>TDto.Projection</c>.
+    /// </summary>
+    Task<KeysetPage<TDto>> ApplyFilterKeysetAsync<TEntity, TDto>(
+        IQueryable<TEntity> query,
+        QuerySpec<TEntity> spec,
+        Func<IQueryable<TEntity>, IQueryable<TEntity>>? afterSpec = null,
+        CancellationToken ct = default)
+        where TEntity : class
+        where TDto : class, IProjectable<TEntity, TDto>
+        => ApplyFilterKeysetAsync(query, spec, TDto.Projection, afterSpec, ct);
 }

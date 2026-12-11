@@ -53,6 +53,11 @@ public static class PathExtension
     {
         foreach (PropertyInfo prop in type.GetProperties())
         {
+            // Indexers (ex.: this[int]) e propriedades sem getter público não são endereçáveis por
+            // Expression.Property — mapeá-las geraria um alias ("item") que estoura em runtime.
+            if (prop.GetIndexParameters().Length > 0 || prop.GetMethod is not { IsPublic: true })
+                continue;
+
             var attr = prop.GetCustomAttribute<QueryableAttribute>();
             // if (attr == null)
             //     continue;
