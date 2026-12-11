@@ -28,9 +28,9 @@ namespace Queryable.DynamicFilter.Configuration;
 /// </remarks>
 public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationSource where TEntity : class
 {
-    private readonly Dictionary<string, (List<PropertyInfo> Caminho, QueryableUsage Uso)> _aliasesMapeados =
+    private readonly Dictionary<string, (IReadOnlyList<PropertyInfo> Caminho, QueryableUsage Uso)> _aliasesMapeados =
         new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<List<PropertyInfo>> _caminhosIgnorados = [];
+    private readonly List<IReadOnlyList<PropertyInfo>> _caminhosIgnorados = [];
     private readonly Dictionary<string, LambdaExpression> _expressoesOrdenacao = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<QueryableSortExpressionBuilder<TEntity>> _buildersOrdenacao = [];
     private readonly List<SortKey> _ordenacaoPadrao = [];
@@ -50,7 +50,7 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
     {
         ArgumentNullException.ThrowIfNull(selector);
 
-        List<PropertyInfo> caminho = PropertyPathExtractor.Extract(selector, nameof(For));
+        IReadOnlyList<PropertyInfo> caminho = PropertyPathExtractor.Extract(selector, nameof(For));
         string aliasPadrao = AliasPadrao(caminho);
 
         return new QueryablePropertyBuilder<TEntity>(this, caminho, aliasPadrao);
@@ -69,7 +69,7 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
     {
         ArgumentNullException.ThrowIfNull(selector);
 
-        List<PropertyInfo> caminho = PropertyPathExtractor.Extract(selector, nameof(Ignore));
+        IReadOnlyList<PropertyInfo> caminho = PropertyPathExtractor.Extract(selector, nameof(Ignore));
         _caminhosIgnorados.Add(caminho);
     }
 
@@ -136,7 +136,7 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
         _ordenacaoPadrao.Add(new SortKey(keySelector, descending));
     }
 
-    internal void RegistrarAlias(string alias, List<PropertyInfo> caminho) =>
+    internal void RegistrarAlias(string alias, IReadOnlyList<PropertyInfo> caminho) =>
         RegistrarAlias(alias, caminho, QueryableUsage.All);
 
     /// <summary>
@@ -145,7 +145,7 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
     /// (<see cref="QueryablePropertyBuilder{TEntity}.FilterOnly"/>/<see cref="QueryablePropertyBuilder{TEntity}.SortOnly"/>)
     /// ao renomear o alias.
     /// </summary>
-    internal void RegistrarAlias(string alias, List<PropertyInfo> caminho, QueryableUsage uso) =>
+    internal void RegistrarAlias(string alias, IReadOnlyList<PropertyInfo> caminho, QueryableUsage uso) =>
         _aliasesMapeados[alias] = (caminho, uso);
 
     /// <summary>Remove um alias explícito previamente registrado (usado quando <c>As</c> renomeia o alias padrão).</summary>
@@ -159,7 +159,7 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
     /// </summary>
     internal void DefinirUso(string alias, QueryableUsage uso)
     {
-        if (_aliasesMapeados.TryGetValue(alias, out (List<PropertyInfo> Caminho, QueryableUsage Uso) entrada))
+        if (_aliasesMapeados.TryGetValue(alias, out (IReadOnlyList<PropertyInfo> Caminho, QueryableUsage Uso) entrada))
             _aliasesMapeados[alias] = (entrada.Caminho, uso);
     }
 
@@ -174,7 +174,7 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
     internal void RemoverExpressaoOrdenacao(string alias) =>
         _expressoesOrdenacao.Remove(alias);
 
-    private static string AliasPadrao(List<PropertyInfo> caminho) =>
+    private static string AliasPadrao(IReadOnlyList<PropertyInfo> caminho) =>
         string.Join(".", caminho.Select(p => p.Name.ToLowerInvariant()));
 
     Type IQueryableConfigurationSource.EntityType => typeof(TEntity);
@@ -187,7 +187,7 @@ public abstract class QueryableConfiguration<TEntity> : IQueryableConfigurationS
 
         return new(
             typeof(TEntity),
-            new Dictionary<string, (List<PropertyInfo> Caminho, QueryableUsage Uso)>(_aliasesMapeados, StringComparer.OrdinalIgnoreCase),
+            new Dictionary<string, (IReadOnlyList<PropertyInfo> Caminho, QueryableUsage Uso)>(_aliasesMapeados, StringComparer.OrdinalIgnoreCase),
             _caminhosIgnorados.ToList(),
             _somenteMapeados,
             new Dictionary<string, LambdaExpression>(_expressoesOrdenacao, StringComparer.OrdinalIgnoreCase),

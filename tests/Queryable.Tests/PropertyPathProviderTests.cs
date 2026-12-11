@@ -12,8 +12,8 @@ public class PropertyPathProviderTests
     {
         IPropertyPathProvider provider = new ReflectionPropertyPathProvider();
 
-        Dictionary<string, List<PropertyInfo>> esperado = PathExtension.BuildPropertyPaths<Produto>();
-        IReadOnlyDictionary<string, List<PropertyInfo>> obtido = provider.GetPaths<Produto>();
+        Dictionary<string, IReadOnlyList<PropertyInfo>> esperado = PathExtension.BuildPropertyPaths<Produto>();
+        IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> obtido = provider.GetPaths<Produto>();
 
         Assert.Equal(esperado.Keys.OrderBy(k => k), obtido.Keys.OrderBy(k => k));
 
@@ -26,8 +26,8 @@ public class PropertyPathProviderTests
     {
         IPropertyPathProvider provider = new ReflectionPropertyPathProvider();
 
-        IReadOnlyDictionary<string, List<PropertyInfo>> primeira = provider.GetPaths<Produto>();
-        IReadOnlyDictionary<string, List<PropertyInfo>> segunda = provider.GetPaths<Produto>();
+        IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> primeira = provider.GetPaths<Produto>();
+        IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> segunda = provider.GetPaths<Produto>();
 
         Assert.Same(primeira, segunda);
     }
@@ -37,8 +37,8 @@ public class PropertyPathProviderTests
     {
         IPropertyPathProvider provider = new ReflectionPropertyPathProvider();
 
-        IReadOnlyDictionary<string, List<PropertyInfo>> produto = provider.GetPaths<Produto>();
-        IReadOnlyDictionary<string, List<PropertyInfo>> categoria = provider.GetPaths<Categoria>();
+        IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> produto = provider.GetPaths<Produto>();
+        IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> categoria = provider.GetPaths<Categoria>();
 
         Assert.NotSame(produto, categoria);
     }
@@ -48,10 +48,10 @@ public class PropertyPathProviderTests
     {
         IPropertyPathProvider provider = new ReflectionPropertyPathProvider();
 
-        IReadOnlyDictionary<string, List<PropertyInfo>> caminhos = provider.GetPaths<Produto>();
+        IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> caminhos = provider.GetPaths<Produto>();
 
-        Assert.True(caminhos.TryGetValue("categoria.NOME", out List<PropertyInfo>? viaMaiuscula));
-        Assert.True(caminhos.TryGetValue("categoria.nome", out List<PropertyInfo>? viaMinuscula));
+        Assert.True(caminhos.TryGetValue("categoria.NOME", out IReadOnlyList<PropertyInfo>? viaMaiuscula));
+        Assert.True(caminhos.TryGetValue("categoria.nome", out IReadOnlyList<PropertyInfo>? viaMinuscula));
         Assert.Equal(viaMinuscula, viaMaiuscula);
     }
 
@@ -59,7 +59,7 @@ public class PropertyPathProviderTests
     public void GetPaths_ChamadasConcorrentesParaMesmoTipo_NaoLancaEDevolveMesmaInstancia()
     {
         IPropertyPathProvider provider = new ReflectionPropertyPathProvider();
-        var resultados = new IReadOnlyDictionary<string, List<PropertyInfo>>[100];
+        var resultados = new IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>>[100];
 
         var exception = Record.Exception(() =>
             Parallel.For(0, resultados.Length, i =>

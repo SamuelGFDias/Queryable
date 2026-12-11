@@ -98,9 +98,9 @@ public class QueryableConfigurationTests
     {
         IPropertyPathProvider provider = CriarProvider(new ProdutoConfigColapsaCategoria());
 
-        IReadOnlyDictionary<string, List<System.Reflection.PropertyInfo>> caminhos = provider.GetPaths<Produto>();
+        IReadOnlyDictionary<string, IReadOnlyList<System.Reflection.PropertyInfo>> caminhos = provider.GetPaths<Produto>();
 
-        Assert.True(caminhos.TryGetValue("categoria", out List<System.Reflection.PropertyInfo>? caminho));
+        Assert.True(caminhos.TryGetValue("categoria", out IReadOnlyList<System.Reflection.PropertyInfo>? caminho));
         Assert.Equal(new[] { "Categoria", "Nome" }, caminho!.Select(p => p.Name).ToArray());
     }
 
@@ -298,7 +298,7 @@ public class QueryableConfigurationTests
 
         var caminhos = provider.GetPaths<Registro>();
 
-        Assert.True(caminhos.TryGetValue("documento_pessoa", out List<System.Reflection.PropertyInfo>? caminho));
+        Assert.True(caminhos.TryGetValue("documento_pessoa", out IReadOnlyList<System.Reflection.PropertyInfo>? caminho));
         Assert.Equal(new[] { "Pessoa", "Documento", "Value" }, caminho!.Select(p => p.Name).ToArray());
     }
 

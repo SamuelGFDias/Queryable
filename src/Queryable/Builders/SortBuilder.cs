@@ -53,7 +53,7 @@ public class SortBuilder : ISortBuilder
         string[] fields = sortFields.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         ParameterExpression parameter = Expression.Parameter(typeof(T), "x");
 
-        IReadOnlyDictionary<string, List<PropertyInfo>> properties = _pathProvider.GetPaths<T>(QueryableUsage.Sort);
+        IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> properties = _pathProvider.GetPaths<T>(QueryableUsage.Sort);
         IReadOnlyDictionary<string, LambdaExpression> sortExpressions = _pathProvider.GetSortExpressions<T>();
 
         var keys = new List<SortKey>(fields.Length);
@@ -70,7 +70,7 @@ public class SortBuilder : ISortBuilder
                 continue;
             }
 
-            if (!properties.TryGetValue(propertyName, out List<PropertyInfo>? path))
+            if (!properties.TryGetValue(propertyName, out IReadOnlyList<PropertyInfo>? path))
                 throw QueryableErrors.Create(QueryableErrorCodes.FieldNotSortable, $"Campo de ordenação '{propertyName}' não encontrado.", propertyName);
 
             // Mesma guarda de FilterBuilder.CompileCondition (issue #2): sem ela, OrderBy<T, List<X>>

@@ -92,7 +92,7 @@ public class ServiceCollectionExtensionsTests
         using ServiceProvider provider = services.BuildServiceProvider();
         IPropertyPathProvider pathProvider = provider.GetRequiredService<IPropertyPathProvider>();
 
-        IReadOnlyDictionary<string, List<System.Reflection.PropertyInfo>> caminhos = pathProvider.GetPaths<Categoria>();
+        IReadOnlyDictionary<string, IReadOnlyList<System.Reflection.PropertyInfo>> caminhos = pathProvider.GetPaths<Categoria>();
 
         Assert.True(caminhos.ContainsKey("apelido"));
     }

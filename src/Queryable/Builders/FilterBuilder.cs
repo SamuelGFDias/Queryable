@@ -32,7 +32,7 @@ namespace Queryable.DynamicFilter.Builders
             ParameterExpression parameter = Expression.Parameter(typeof(T), "x");
 
             // Mapeia alias para cadeia de propriedades (path)
-            IReadOnlyDictionary<string, List<PropertyInfo>> properties = _pathProvider.GetPaths<T>(QueryableUsage.Filter);
+            IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> properties = _pathProvider.GetPaths<T>(QueryableUsage.Filter);
 
             FilterNode tree = ToFilterTree(queryParams);
             Expression body = Compile(tree, parameter, properties);
@@ -45,7 +45,7 @@ namespace Queryable.DynamicFilter.Builders
             ArgumentNullException.ThrowIfNull(filter);
 
             ParameterExpression parameter = Expression.Parameter(typeof(T), "x");
-            IReadOnlyDictionary<string, List<PropertyInfo>> properties = _pathProvider.GetPaths<T>(QueryableUsage.Filter);
+            IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> properties = _pathProvider.GetPaths<T>(QueryableUsage.Filter);
 
             Expression body = Compile(filter, parameter, properties);
 
@@ -69,7 +69,7 @@ namespace Queryable.DynamicFilter.Builders
                 return BuildPredicate<T>(queryParams);
 
             ParameterExpression parameter = Expression.Parameter(typeof(T), "x");
-            IReadOnlyDictionary<string, List<PropertyInfo>> properties = _pathProvider.GetPaths<T>(QueryableUsage.Filter);
+            IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> properties = _pathProvider.GetPaths<T>(QueryableUsage.Filter);
 
             FilterNode tree = new FilterGroup(FilterLogic.And, [ToFilterTree(queryParams), filter]);
             Expression body = Compile(tree, parameter, properties);
@@ -105,7 +105,7 @@ namespace Queryable.DynamicFilter.Builders
         private Expression Compile(
             FilterNode node,
             ParameterExpression parameter,
-            IReadOnlyDictionary<string, List<PropertyInfo>> properties)
+            IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> properties)
         {
             switch (node)
             {
@@ -151,10 +151,10 @@ namespace Queryable.DynamicFilter.Builders
         private Expression CompileQuantifier(
             FilterQuantifier quantifier,
             ParameterExpression parameter,
-            IReadOnlyDictionary<string, List<PropertyInfo>> properties)
+            IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> properties)
         {
             string field = quantifier.Collection;
-            if (!properties.TryGetValue(field, out List<PropertyInfo>? path))
+            if (!properties.TryGetValue(field, out IReadOnlyList<PropertyInfo>? path))
                 throw QueryableErrors.Create(QueryableErrorCodes.FieldNotFilterable, $"Campo '{field}' não é pesquisável.", field);
 
             Type collectionType = path[^1].PropertyType;
@@ -177,7 +177,7 @@ namespace Queryable.DynamicFilter.Builders
             if (quantifier.Inner is null)
                 return Expression.Call(EnumerableAny.MakeGenericMethod(itemType), collection);
 
-            IReadOnlyDictionary<string, List<PropertyInfo>> itemProperties =
+            IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> itemProperties =
                 _pathProvider.GetPathsForType(itemType, QueryableUsage.Filter);
             Expression body = Compile(quantifier.Inner, item, itemProperties);
 
@@ -208,9 +208,9 @@ namespace Queryable.DynamicFilter.Builders
         private static Expression CompileCondition(
             FilterCondition condition,
             ParameterExpression parameter,
-            IReadOnlyDictionary<string, List<PropertyInfo>> properties)
+            IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> properties)
         {
-            if (!properties.TryGetValue(condition.Field, out List<PropertyInfo>? path))
+            if (!properties.TryGetValue(condition.Field, out IReadOnlyList<PropertyInfo>? path))
                 throw QueryableErrors.Create(QueryableErrorCodes.FieldNotFilterable, $"Campo '{condition.Field}' não é pesquisável.", condition.Field);
 
             // Coleções ficam no mapa (PathExtension não desce nelas, mas registra a propriedade),

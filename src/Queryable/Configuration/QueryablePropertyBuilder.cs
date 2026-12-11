@@ -19,13 +19,13 @@ namespace Queryable.DynamicFilter.Configuration;
 public sealed class QueryablePropertyBuilder<TEntity> where TEntity : class
 {
     private readonly QueryableConfiguration<TEntity> _configuracao;
-    private readonly List<PropertyInfo> _caminho;
+    private readonly IReadOnlyList<PropertyInfo> _caminho;
     private string _aliasAtual;
     private QueryableUsage _uso = QueryableUsage.All;
 
     internal QueryablePropertyBuilder(
         QueryableConfiguration<TEntity> configuracao,
-        List<PropertyInfo> caminho,
+        IReadOnlyList<PropertyInfo> caminho,
         string aliasPadrao)
     {
         _configuracao = configuracao;

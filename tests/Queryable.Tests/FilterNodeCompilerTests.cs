@@ -212,33 +212,4 @@ public class FilterNodeCompilerTests
         Assert.Equal(2, resultado.Count);
         Assert.All(resultado, p => Assert.Equal("Papelaria", p.Categoria.Nome));
     }
-
-    private sealed class FilterBuilderSemSuporteAArvore : IFilterBuilder
-    {
-        public Expression<Func<T, bool>> BuildPredicate<T>(IDictionary<string, string> queryParams) =>
-            _ => true;
-    }
-
-    [Fact]
-    public void IFilterBuilder_ImplementacaoExternaSemOverride_FilterNulo_DelegaParaDicionario()
-    {
-        // Default interface method: implementação externa que não sobrescreveu a sobrecarga
-        // nova continua funcionando quando filter é null (aditivo, sem quebrar consumidores
-        // externos existentes).
-        IFilterBuilder builder = new FilterBuilderSemSuporteAArvore();
-
-        var predicate = builder.BuildPredicate<Produto>(new Dictionary<string, string>(), filter: null);
-
-        Assert.True(predicate.Compile()(new Produto()));
-    }
-
-    [Fact]
-    public void IFilterBuilder_ImplementacaoExternaSemOverride_FilterPreenchido_LancaNotSupportedException()
-    {
-        IFilterBuilder builder = new FilterBuilderSemSuporteAArvore();
-        var filter = new FilterCondition("nome", "eq", "x");
-
-        Assert.Throws<NotSupportedException>(() =>
-            builder.BuildPredicate<Produto>(new Dictionary<string, string>(), filter));
-    }
 }

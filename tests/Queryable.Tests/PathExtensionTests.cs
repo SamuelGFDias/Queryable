@@ -10,8 +10,8 @@ public class PathExtensionTests
     public void BuildPropertyPaths_NavegacaoBidirecional_NaoEstouraERetorna()
     {
         // Produto.Categoria -> Categoria.Produtos (List<Produto>) -> guarda de coleção corta.
-        Dictionary<string, List<PropertyInfo>> caminhosProduto = PathExtension.BuildPropertyPaths<Produto>();
-        Dictionary<string, List<PropertyInfo>> caminhosCategoria = PathExtension.BuildPropertyPaths<Categoria>();
+        Dictionary<string, IReadOnlyList<PropertyInfo>> caminhosProduto = PathExtension.BuildPropertyPaths<Produto>();
+        Dictionary<string, IReadOnlyList<PropertyInfo>> caminhosCategoria = PathExtension.BuildPropertyPaths<Categoria>();
 
         Assert.NotEmpty(caminhosProduto);
         Assert.NotEmpty(caminhosCategoria);
@@ -20,7 +20,7 @@ public class PathExtensionTests
     [Fact]
     public void BuildPropertyPaths_NenhumAliasContemMembrosDeColecao()
     {
-        Dictionary<string, List<PropertyInfo>> caminhos = PathExtension.BuildPropertyPaths<Categoria>();
+        Dictionary<string, IReadOnlyList<PropertyInfo>> caminhos = PathExtension.BuildPropertyPaths<Categoria>();
 
         Assert.DoesNotContain(caminhos.Keys, k => k.Contains(".capacity", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(caminhos.Keys, k => k.Contains(".count", StringComparison.OrdinalIgnoreCase));
@@ -30,7 +30,7 @@ public class PathExtensionTests
     [Fact]
     public void BuildPropertyPaths_ContemCaminhoAninhadoDeCategoria()
     {
-        Dictionary<string, List<PropertyInfo>> caminhos = PathExtension.BuildPropertyPaths<Produto>();
+        Dictionary<string, IReadOnlyList<PropertyInfo>> caminhos = PathExtension.BuildPropertyPaths<Produto>();
 
         Assert.True(caminhos.ContainsKey("categoria.nome"));
         Assert.True(caminhos.ContainsKey("categoria.id"));
@@ -39,7 +39,7 @@ public class PathExtensionTests
     [Fact]
     public void BuildPropertyPaths_AliasDeAtributo_SubstituiNomeOriginal()
     {
-        Dictionary<string, List<PropertyInfo>> caminhos = PathExtension.BuildPropertyPaths<Produto>();
+        Dictionary<string, IReadOnlyList<PropertyInfo>> caminhos = PathExtension.BuildPropertyPaths<Produto>();
 
         Assert.True(caminhos.ContainsKey("valor"));
         Assert.False(caminhos.ContainsKey("preco"));
@@ -48,7 +48,7 @@ public class PathExtensionTests
     [Fact]
     public void BuildPropertyPaths_RamosIrmaosDoMesmoTipo_AmbosPresentes()
     {
-        Dictionary<string, List<PropertyInfo>> caminhos = PathExtension.BuildPropertyPaths<Pedido>();
+        Dictionary<string, IReadOnlyList<PropertyInfo>> caminhos = PathExtension.BuildPropertyPaths<Pedido>();
 
         Assert.True(caminhos.ContainsKey("enderecoentrega.rua"));
         Assert.True(caminhos.ContainsKey("enderecocobranca.rua"));
@@ -57,7 +57,7 @@ public class PathExtensionTests
     [Fact]
     public void BuildPropertyPaths_CicloDireto_RetornaContemProximoMasNaoProximoProximo()
     {
-        Dictionary<string, List<PropertyInfo>> caminhos = PathExtension.BuildPropertyPaths<No>();
+        Dictionary<string, IReadOnlyList<PropertyInfo>> caminhos = PathExtension.BuildPropertyPaths<No>();
 
         Assert.True(caminhos.ContainsKey("proximo"));
         Assert.False(caminhos.ContainsKey("proximo.proximo"));
@@ -66,7 +66,7 @@ public class PathExtensionTests
     [Fact]
     public void BuildPropertyPaths_ChavesSaoCaseInsensitive()
     {
-        Dictionary<string, List<PropertyInfo>> caminhos = PathExtension.BuildPropertyPaths<Produto>();
+        Dictionary<string, IReadOnlyList<PropertyInfo>> caminhos = PathExtension.BuildPropertyPaths<Produto>();
 
         Assert.True(caminhos.ContainsKey("NOME"));
         Assert.True(caminhos.ContainsKey("Nome"));

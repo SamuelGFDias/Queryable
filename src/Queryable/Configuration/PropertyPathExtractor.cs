@@ -27,7 +27,7 @@ internal static class PropertyPathExtractor
     /// campo (<see cref="FieldInfo"/>) ou qualquer outra coisa que não seja
     /// <see cref="MemberExpression"/> sobre <see cref="PropertyInfo"/>.
     /// </exception>
-    public static List<PropertyInfo> Extract(LambdaExpression selector, string metodo = "For")
+    public static IReadOnlyList<PropertyInfo> Extract(LambdaExpression selector, string metodo = "For")
     {
         var pilha = new Stack<PropertyInfo>();
         Expression atual = selector.Body;

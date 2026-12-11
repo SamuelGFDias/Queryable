@@ -19,9 +19,10 @@ namespace Queryable.DynamicFilter.Interfaces;
 public interface IPropertyPathProvider
 {
     /// <summary>
-    /// Devolve o mapa de alias (case-insensitive) para a cadeia de propriedades de <typeparamref name="T"/>.
+    /// Devolve o mapa de alias (case-insensitive) seguro nos dois usos (filtro e ordenação): o mesmo
+    /// que <see cref="GetPaths{T}(QueryableUsage)"/> com <see cref="QueryableUsage.All"/>.
     /// </summary>
-    IReadOnlyDictionary<string, List<PropertyInfo>> GetPaths<T>();
+    IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> GetPaths<T>() => GetPaths<T>(QueryableUsage.All);
 
     /// <summary>
     /// Devolve o mapa de alias (case-insensitive) para a cadeia de propriedades de <typeparamref name="T"/>,
@@ -29,14 +30,7 @@ public interface IPropertyPathProvider
     /// <see cref="QueryableUsage.Sort"/>) — ver <c>QueryablePropertyBuilder{TEntity}.FilterOnly</c>/
     /// <c>SortOnly</c>.
     /// </summary>
-    /// <remarks>
-    /// Método de interface padrão, aditivo: implementações externas de <see cref="IPropertyPathProvider"/>
-    /// escritas antes desta sobrecarga existir continuam compilando e funcionando — a implementação
-    /// padrão delega para <see cref="GetPaths{T}()"/>, ignorando <paramref name="usage"/> (mesmo
-    /// comportamento de antes desta sobrecarga existir). <c>ReflectionPropertyPathProvider</c>
-    /// sobrescreve com a resolução real por uso.
-    /// </remarks>
-    IReadOnlyDictionary<string, List<PropertyInfo>> GetPaths<T>(QueryableUsage usage) => GetPaths<T>();
+    IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> GetPaths<T>(QueryableUsage usage);
 
     /// <summary>
     /// Devolve o mapa de alias (case-insensitive) para expressão de ordenação composta de
@@ -73,7 +67,7 @@ public interface IPropertyPathProvider
     /// Implementação padrão (aditiva): invoca <see cref="GetPaths{T}(QueryableUsage)"/> por reflexão.
     /// <see cref="Queryable.DynamicFilter.Extensions.ReflectionPropertyPathProvider"/> sobrescreve, compartilhando o cache.
     /// </remarks>
-    IReadOnlyDictionary<string, List<PropertyInfo>> GetPathsForType(Type type, QueryableUsage usage)
+    IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>> GetPathsForType(Type type, QueryableUsage usage)
     {
         ArgumentNullException.ThrowIfNull(type);
 
@@ -81,7 +75,7 @@ public interface IPropertyPathProvider
             .GetMethods()
             .First(m => m.Name == nameof(GetPaths) && m.GetParameters().Length == 1);
 
-        return (IReadOnlyDictionary<string, List<PropertyInfo>>)generic.MakeGenericMethod(type).Invoke(this, [usage])!;
+        return (IReadOnlyDictionary<string, IReadOnlyList<PropertyInfo>>)generic.MakeGenericMethod(type).Invoke(this, [usage])!;
     }
 
     private static readonly IReadOnlyDictionary<string, LambdaExpression> EmptySortExpressions =
